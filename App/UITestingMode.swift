@@ -50,6 +50,23 @@ enum UITestingMode {
     }
 }
 
+actor TestLinearService: LinearService {
+    private var count = 0
+
+    func workspace() -> LinearWorkspace {
+        LinearWorkspace(name: "Offline test", teams: [.init(id: "test", name: "Engineering")])
+    }
+
+    func projects(teamID: String) -> [LinearOption] {
+        [.init(id: "billing", name: "Billing")]
+    }
+
+    func create(id: UUID, title: String, description: String, teamID: String, projectID: String?) -> LinearIssue {
+        count += 1
+        return LinearIssue(identifier: "TEST-\(count)", url: URL(string: "https://example.invalid/\(count)")!)
+    }
+}
+
 private struct NoSecrets: SecretStore {
     func secret(for key: String) -> String? { nil }
     func setSecret(_ value: String?, for key: String) throws {}

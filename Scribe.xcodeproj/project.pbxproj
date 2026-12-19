@@ -12,6 +12,7 @@
 		07738FBE1CECDEFA3B4E68F3 /* MenuBarContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8930B1AC1567B6AEC0D082 /* MenuBarContent.swift */; };
 		09962B4DEE0850E6DFA6FE98 /* MeetingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70FAC61B33B651C04DD30C49 /* MeetingViewModel.swift */; };
 		0D2DBF580CCEEAC20329C656 /* NotesPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = D032A92E1A776B63CF579C52 /* NotesPane.swift */; };
+		1169F752864DDA73605F9636 /* LinearTicketSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED9AB1A48FEC525FBE3EA0EB /* LinearTicketSheet.swift */; };
 		1542959127FA94DFDCD25CF8 /* CalendarModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A825CD2ECC63DAF6AE43C91D /* CalendarModelTests.swift */; };
 		1F5F5361260BE8D4BBB2DA0F /* MeetingViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70FAC61B33B651C04DD30C49 /* MeetingViewModel.swift */; };
 		24A6A5A5B04E4F058283FDD4 /* Providers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8A4185F90A9B7DA90FBE803 /* Providers.swift */; };
@@ -21,22 +22,29 @@
 		44D6667E751D28F42DF57818 /* Notes in Frameworks */ = {isa = PBXBuildFile; productRef = 238220B16ECEE52EE61B9C79 /* Notes */; };
 		45327FC491943C693F6912E3 /* Settings in Frameworks */ = {isa = PBXBuildFile; productRef = B04960C478E318A233ED270D /* Settings */; };
 		472FCDA623E0BA02F605FF3E /* MeetingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4604FC50901596CDCD2296 /* MeetingView.swift */; };
+		4831E92206466D9CBC420280 /* LinearClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D2ED8E792A906FD64AA510 /* LinearClient.swift */; };
 		4AD70F7E0D616F395B6D50A8 /* CalendarModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC5D3C5DEBE4E641408DE637 /* CalendarModel.swift */; };
+		4EB66A55CCFFA0CA5DC66042 /* LinearKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787C3A4349E35597FF647540 /* LinearKeyStore.swift */; };
 		4F5905DD6722FD6144EB1D1A /* MeetingTitleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 948D3BBF35BF174A7139412A /* MeetingTitleTests.swift */; };
+		4FABD7082648E87BE35490DF /* LinearClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D2ED8E792A906FD64AA510 /* LinearClient.swift */; };
 		5045CCE83F11FAC6AC9B3C0F /* CalendarViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D202486122E30ABBEA2DB4E8 /* CalendarViews.swift */; };
 		51068DDF3DD5258FA8A41E0A /* Fixtures in Frameworks */ = {isa = PBXBuildFile; productRef = 0FA715B5CC63354AC21C8B74 /* Fixtures */; };
 		522F7C5809DB484B31EC1DE9 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 9EDE74165EA6066C78AB756A /* AppIcon.icon */; };
 		563A32F4DF2D79D8419533DF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E7A378946066B577C87B2978 /* Assets.xcassets */; };
 		57673A0F4A94845D463F0BB0 /* AskPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = 448E4B004B86B087932ED640 /* AskPane.swift */; };
+		665AF2F6EA93410373420680 /* LinearClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B038F60D44CB82B78FF7736 /* LinearClientTests.swift */; };
+		7181E87F2ABDCF7398191A6D /* LinearKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787C3A4349E35597FF647540 /* LinearKeyStore.swift */; };
 		72BB2BB04C6DA3C96DF1861C /* TodosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB98EDB61019CA47A9E184F /* TodosView.swift */; };
 		77CC9CCADBFF1CB0FAC23387 /* LibraryQuestionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 391B0B5C7B6AED832893C988 /* LibraryQuestionsView.swift */; };
 		7EEE414584CE68A16B090687 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C94E99AA2B846206980C64F7 /* AppModel.swift */; };
 		7FA681DBD96981C0DDED8164 /* LibraryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEB567B7E682A1AE935CB4C1 /* LibraryModel.swift */; };
 		81B8DF5319A26AD26F0C32B8 /* LibraryModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7209CD5257433F4D86C65A1 /* LibraryModelTests.swift */; };
 		85191DE569E6773587D5EB9F /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B68F01E41FBC6C6D258F68 /* ScreenshotMode.swift */; };
+		902C70042216455D7836C15B /* LinearBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = E837C94A51E9D85CED0C73BB /* LinearBatch.swift */; };
 		92C9483FC22F15A7CDFE47A2 /* LibraryQuestionsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB8E947CF0DE76577AD0921 /* LibraryQuestionsModel.swift */; };
 		963CA38D3FA42F5F916862E0 /* TodosModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1FAA8F626EE9D8C7CB79886 /* TodosModel.swift */; };
 		97A675B2F9A725248C215FF7 /* GoogleCalendar in Frameworks */ = {isa = PBXBuildFile; productRef = A1D18DB9BF4797BE0C77E214 /* GoogleCalendar */; };
+		98664B656707A9EF195F64AB /* LinearBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B90DB14D572292E0DB1B77 /* LinearBatchTests.swift */; };
 		9995ED0DA3DE797A084C1AFE /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = 1891D09D37D3F3B7A93223FE /* Core */; };
 		9F242ADC5DD0879538560697 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1459A7B497B899847A77293 /* Theme.swift */; };
 		A1D740A1FA748F2727660A1A /* Persistence in Frameworks */ = {isa = PBXBuildFile; productRef = 861320D543AACB6A9A0318E8 /* Persistence */; };
@@ -51,6 +59,7 @@
 		E8CCA56FC696EAA1FAE806B5 /* ScribeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 880B91E8CAA267C8B8C2B36A /* ScribeApp.swift */; };
 		EAE5D4E4120F7F855B7ADB6D /* Intelligence in Frameworks */ = {isa = PBXBuildFile; productRef = D8E4CF93679FA31824F5B4B8 /* Intelligence */; };
 		EB0FA60A0BD3F50F9FACC252 /* Notes in Frameworks */ = {isa = PBXBuildFile; productRef = 2C915B013537C290E422CDD9 /* Notes */; };
+		EDB1C5F1FD780A3CA4D27473 /* LinearBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = E837C94A51E9D85CED0C73BB /* LinearBatch.swift */; };
 		FB56A5C3B7E19FC6C62B4E9A /* THIRD_PARTY_NOTICES.md in Resources */ = {isa = PBXBuildFile; fileRef = 03E5B4D3F07ED16DCD4A3DA3 /* THIRD_PARTY_NOTICES.md */; };
 		FF3A8B1B5F602F4138499565 /* GoogleCalendar in Frameworks */ = {isa = PBXBuildFile; productRef = 753CAEE1B7C11382982BAC4E /* GoogleCalendar */; };
 /* End PBXBuildFile section */
@@ -71,9 +80,11 @@
 		63CD9EF949526BFC9E70FD0F /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		6F8930B1AC1567B6AEC0D082 /* MenuBarContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContent.swift; sourceTree = "<group>"; };
 		70FAC61B33B651C04DD30C49 /* MeetingViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingViewModel.swift; sourceTree = "<group>"; };
+		787C3A4349E35597FF647540 /* LinearKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearKeyStore.swift; sourceTree = "<group>"; };
 		7E2E63FAF04FEF1780599325 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		819476342DF8003C32F1D529 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		880B91E8CAA267C8B8C2B36A /* ScribeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeApp.swift; sourceTree = "<group>"; };
+		8B038F60D44CB82B78FF7736 /* LinearClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearClientTests.swift; sourceTree = "<group>"; };
 		937CFA70D9C6F217F5E4C37A /* ScribeKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ScribeKit; path = Packages/ScribeKit; sourceTree = SOURCE_ROOT; };
 		948D3BBF35BF174A7139412A /* MeetingTitleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingTitleTests.swift; sourceTree = "<group>"; };
 		9EDE74165EA6066C78AB756A /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
@@ -83,11 +94,15 @@
 		BC5D3C5DEBE4E641408DE637 /* CalendarModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarModel.swift; sourceTree = "<group>"; };
 		C1459A7B497B899847A77293 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		C1FAA8F626EE9D8C7CB79886 /* TodosModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodosModel.swift; sourceTree = "<group>"; };
+		C5B90DB14D572292E0DB1B77 /* LinearBatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearBatchTests.swift; sourceTree = "<group>"; };
 		C94E99AA2B846206980C64F7 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		D032A92E1A776B63CF579C52 /* NotesPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesPane.swift; sourceTree = "<group>"; };
 		D202486122E30ABBEA2DB4E8 /* CalendarViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarViews.swift; sourceTree = "<group>"; };
+		D5D2ED8E792A906FD64AA510 /* LinearClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearClient.swift; sourceTree = "<group>"; };
 		D8A4185F90A9B7DA90FBE803 /* Providers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
 		E7A378946066B577C87B2978 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E837C94A51E9D85CED0C73BB /* LinearBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearBatch.swift; sourceTree = "<group>"; };
+		ED9AB1A48FEC525FBE3EA0EB /* LinearTicketSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinearTicketSheet.swift; sourceTree = "<group>"; };
 		EEB567B7E682A1AE935CB4C1 /* LibraryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryModel.swift; sourceTree = "<group>"; };
 		EF4604FC50901596CDCD2296 /* MeetingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingView.swift; sourceTree = "<group>"; };
 		F3580E66CDA7CD267E461398 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -142,6 +157,9 @@
 				7E2E63FAF04FEF1780599325 /* Info.plist */,
 				EEB567B7E682A1AE935CB4C1 /* LibraryModel.swift */,
 				5AB8E947CF0DE76577AD0921 /* LibraryQuestionsModel.swift */,
+				E837C94A51E9D85CED0C73BB /* LinearBatch.swift */,
+				D5D2ED8E792A906FD64AA510 /* LinearClient.swift */,
+				787C3A4349E35597FF647540 /* LinearKeyStore.swift */,
 				70FAC61B33B651C04DD30C49 /* MeetingViewModel.swift */,
 				D8A4185F90A9B7DA90FBE803 /* Providers.swift */,
 				55B68F01E41FBC6C6D258F68 /* ScreenshotMode.swift */,
@@ -177,6 +195,7 @@
 				D202486122E30ABBEA2DB4E8 /* CalendarViews.swift */,
 				391B0B5C7B6AED832893C988 /* LibraryQuestionsView.swift */,
 				16FC2007B40E7D806CDEAA5C /* LibraryView.swift */,
+				ED9AB1A48FEC525FBE3EA0EB /* LinearTicketSheet.swift */,
 				34BD422B69D155382E593EE6 /* MainView.swift */,
 				EF4604FC50901596CDCD2296 /* MeetingView.swift */,
 				6F8930B1AC1567B6AEC0D082 /* MenuBarContent.swift */,
@@ -208,6 +227,8 @@
 			children = (
 				A825CD2ECC63DAF6AE43C91D /* CalendarModelTests.swift */,
 				A7209CD5257433F4D86C65A1 /* LibraryModelTests.swift */,
+				C5B90DB14D572292E0DB1B77 /* LinearBatchTests.swift */,
+				8B038F60D44CB82B78FF7736 /* LinearClientTests.swift */,
 				948D3BBF35BF174A7139412A /* MeetingTitleTests.swift */,
 			);
 			path = Tests;
@@ -353,6 +374,11 @@
 				1542959127FA94DFDCD25CF8 /* CalendarModelTests.swift in Sources */,
 				7FA681DBD96981C0DDED8164 /* LibraryModel.swift in Sources */,
 				81B8DF5319A26AD26F0C32B8 /* LibraryModelTests.swift in Sources */,
+				EDB1C5F1FD780A3CA4D27473 /* LinearBatch.swift in Sources */,
+				98664B656707A9EF195F64AB /* LinearBatchTests.swift in Sources */,
+				4831E92206466D9CBC420280 /* LinearClient.swift in Sources */,
+				665AF2F6EA93410373420680 /* LinearClientTests.swift in Sources */,
+				4EB66A55CCFFA0CA5DC66042 /* LinearKeyStore.swift in Sources */,
 				4F5905DD6722FD6144EB1D1A /* MeetingTitleTests.swift in Sources */,
 				09962B4DEE0850E6DFA6FE98 /* MeetingViewModel.swift in Sources */,
 			);
@@ -370,6 +396,10 @@
 				92C9483FC22F15A7CDFE47A2 /* LibraryQuestionsModel.swift in Sources */,
 				77CC9CCADBFF1CB0FAC23387 /* LibraryQuestionsView.swift in Sources */,
 				03F17A7DDB1B76E764F62D9D /* LibraryView.swift in Sources */,
+				902C70042216455D7836C15B /* LinearBatch.swift in Sources */,
+				4FABD7082648E87BE35490DF /* LinearClient.swift in Sources */,
+				7181E87F2ABDCF7398191A6D /* LinearKeyStore.swift in Sources */,
+				1169F752864DDA73605F9636 /* LinearTicketSheet.swift in Sources */,
 				AF61B05911A84742D2158D3C /* MainView.swift in Sources */,
 				472FCDA623E0BA02F605FF3E /* MeetingView.swift in Sources */,
 				1F5F5361260BE8D4BBB2DA0F /* MeetingViewModel.swift in Sources */,

@@ -41,6 +41,7 @@ struct SettingsView: View {
                         title: "Only search when needed", registry: Providers.searchGate,
                         selection: $model.settings.searchGateProviderID, allowsNone: true, model: model)
                 }
+                LinearSettings(store: model.linearKey)
                 VocabularySection(vocabulary: $model.settings.vocabulary)
                 CalendarSettingsSection(model: model.calendars)
                 AboutSection()
@@ -51,6 +52,44 @@ struct SettingsView: View {
         .frame(maxWidth: 720)
         .padding(.top, 40)
         .frame(maxWidth: .infinity)
+    }
+}
+
+private struct LinearSettings: View {
+    let store: LinearKeyStore
+    @State private var input = ""
+    @State private var configured = false
+    @State private var message: String?
+
+    var body: some View {
+        Section("Linear") {
+            HStack {
+                SecureField(configured ? "Replace personal API key" : "Personal API key", text: $input)
+                    .accessibilityIdentifier("linear.key")
+                Button("Save") { update { try store.save(input) } }
+                    .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if configured {
+                    Button("Remove", role: .destructive) { update { try store.remove() } }
+                }
+            }
+            if let message { Text(message).foregroundStyle(.red) }
+            Text(configured ? "Key saved. Scribe shows the workspace before you create tickets." :
+                    "Enter a personal key for CargoGrid or AutoVentures with read and issue creation permissions.")
+            Text("Scribe stores this key unencrypted in its Application Support folder. Other apps running as you may be able to read it.")
+                .font(.caption).foregroundStyle(Theme.secondary)
+        }
+        .onAppear { configured = store.isConfigured }
+    }
+
+    private func update(_ change: () throws -> Void) {
+        do {
+            try change()
+            configured = store.isConfigured
+            input = ""
+            message = nil
+        } catch {
+            message = "Couldn't update the Linear key. Check the key and file permissions."
+        }
     }
 }
 

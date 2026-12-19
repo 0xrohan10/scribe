@@ -3,6 +3,12 @@ import Core
 import SwiftUI
 
 struct SummaryView: View {
+    let app: AppModel
+    let meeting: Meeting
+    let transcript: Transcript
+    @State private var showTickets = false
+    @State private var links: [(identifier: String, url: URL)] = []
+    @State private var linkError = false
     let summary: MeetingSummary?
     let isLoading: Bool
     /// Applies a suggested spelling. Without one, misheard words can only be dismissed.
@@ -40,6 +46,30 @@ struct SummaryView: View {
                             .accessibilityIdentifier("summary.overview")
                             .padding(.top, -12)
                         .rise(isShown: revealed, delay: 0.05)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Button("Create Linear tickets", systemImage: "plus.rectangle.on.rectangle") {
+                                showTickets = true
+                            }
+                            .accessibilityIdentifier("linear.open")
+                            .buttonStyle(QuietButtonStyle())
+                            ForEach(links, id: \.url) { issue in
+                                Link(issue.identifier, destination: issue.url)
+                            }
+                            if linkError { Text("Couldn't load Linear links.").foregroundStyle(.secondary) }
+                        }
+                        .sheet(isPresented: $showTickets) {
+                            LinearTicketSheet(app: app, meeting: meeting, transcript: transcript, summary: summary)
+                        }
+                        .task(id: showTickets ? nil : meeting.id) {
+                            guard !showTickets else { return }
+                            links = []
+                            do {
+                                let saved = try await app.linearLinks.load(meetingID: meeting.id)
+                                guard !Task.isCancelled else { return }
+                                links = saved
+                                linkError = false
+                            } catch { linkError = true }
+                        }
                         Section("Flagged", items: summary.flagged, icon: "star.fill", tint: Theme.flag)
                             .rise(isShown: revealed, delay: 0.1)
                         Section("Decisions", items: summary.decisions, icon: "checkmark.seal")

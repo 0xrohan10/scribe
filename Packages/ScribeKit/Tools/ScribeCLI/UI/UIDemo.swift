@@ -78,6 +78,22 @@ struct UIDemo: AsyncParsableCommand {
             _ = try await waitFor("summary", containing: "billing is the main risk")
         }
 
+        try await step("create a Linear ticket offline and keep its link on the summary") {
+            try app.press("linear.open")
+            let bullet = try await app.wait("the flagged bullet") { app.all("linear.bullet.0").first }
+            try bullet.perform(kAXPressAction)
+            let generate = try await app.wait("Generate drafts") { app.all("linear.generate").first(where: \.isEnabled) }
+            try generate.perform(kAXPressAction)
+            _ = try await app.wait("the transcript quote in the draft") {
+                app.all("Ticket description").first { $0.value?.contains("We'll run a dry run") == true }
+            }
+            let create = try await app.wait("Create ticket") { app.all("linear.create").first(where: \.isEnabled) }
+            try create.perform(kAXPressAction)
+            _ = try await app.wait("the created ticket") { app.all("TEST-1").first }
+            try app.press("Done")
+            _ = try await waitFor("summary", containing: "TEST-1")
+        }
+
         try await step("return to the same note from the summary twice") {
             try app.press("Notes")
             for _ in 0..<2 {

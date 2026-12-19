@@ -37,6 +37,7 @@ final class AppModel {
     var lastError: String?
 
     let secrets: any SecretStore
+    let linearKey: LinearKeyStore
     let library: LibraryModel
     let todos: TodosModel
     let calendars: CalendarModel
@@ -53,6 +54,7 @@ final class AppModel {
         allowsHexImport = true
         let support = URL.applicationSupportDirectory.appending(path: "Scribe", directoryHint: .isDirectory)
         secrets = KeychainSecretStore()
+        linearKey = LinearKeyStore(directory: support.appending(path: "Linear"))
         calendars = CalendarModel(secrets: secrets)
         settingsStore = SettingsStore()
         settings = settingsStore.load()
@@ -77,6 +79,7 @@ final class AppModel {
         let defaults = UserDefaults(suiteName: "scribe.preview")!
         defaults.removePersistentDomain(forName: "scribe.preview")
         self.secrets = secrets
+        linearKey = LinearKeyStore(directory: URL.temporaryDirectory.appending(path: UUID().uuidString))
         calendars = CalendarModel(secrets: secrets, defaults: defaults)
         settingsStore = SettingsStore(defaults: defaults)
         self.settings = settings
@@ -253,8 +256,17 @@ final class AppModel {
         return try registry.make(id: id, config: settings.config(for: descriptor, secrets: secrets))
     }
 
-    private func makeLLM() -> (any LLMProvider)? {
+    func makeLLM() -> (any LLMProvider)? {
         llmOverride ?? (try? makeProvider(Providers.llm, id: settings.llmProviderID))
+    }
+
+    var linearLinks: LinearLinks { LinearLinks(database: database) }
+
+    func makeLinearService() throws -> any LinearService {
+        #if DEBUG
+        if UITestingMode.directory != nil { return TestLinearService() }
+        #endif
+        return LinearClient(apiKey: try linearKey.load())
     }
 
     private func makeQA(_ llm: any LLMProvider) -> QAEngine {

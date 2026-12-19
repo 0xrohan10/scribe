@@ -160,6 +160,7 @@ struct MeetingView: View {
             ZStack {
                 if hasSummary && showSummary {
                     SummaryView(
+                        app: app, meeting: vm.meeting, transcript: vm.transcript,
                         summary: vm.summary, isLoading: vm.isRegenerating,
                         fix: vm.canCorrect ? { term in Task { await vm.fix(term) } } : nil,
                         dismiss: { term in Task { await vm.dismiss(term) } }

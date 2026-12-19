@@ -10,7 +10,18 @@ public struct EchoLLM: LLMProvider {
     public init() {}
 
     public func complete(_ req: LLMRequest) -> AsyncThrowingStream<LLMDelta, Error> {
-        let text = (req.system ?? "").contains("Reply with only a JSON object") ? Self.summary(req) : Self.answer(req)
+        let text: String
+        if req.system?.hasPrefix("Write one Linear issue draft per bullet.") == true {
+            let lines = Self.lines(in: req.messages.last?.content ?? "")
+            let bullets = lines.drop(while: { $0 != "Bullets:" }).dropFirst().prefix(while: { $0 != "Transcript:" })
+            let drafts: [[String: Any]] = bullets.enumerated().map { index, bullet in
+                ["bulletIndex": index, "title": bullet, "problem": "Billing migration risk.",
+                 "requestedOutcome": "Complete a dry run.", "segmentIndex": 1]
+            }
+            text = String(decoding: try! JSONSerialization.data(withJSONObject: ["drafts": drafts]), as: UTF8.self)
+        } else {
+            text = (req.system ?? "").contains("Reply with only a JSON object") ? Self.summary(req) : Self.answer(req)
+        }
         return AsyncThrowingStream { continuation in
             continuation.yield(.text(text))
             continuation.yield(.done(stopReason: "end_turn"))

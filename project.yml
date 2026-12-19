@@ -83,6 +83,9 @@ targets:
     sources:
       - Tests
       - App/CalendarModel.swift
+      - App/LinearClient.swift
+      - App/LinearKeyStore.swift
+      - App/LinearBatch.swift
       - App/LibraryModel.swift
       - App/MeetingViewModel.swift
     settings:
