@@ -3,8 +3,8 @@
 Organize your meetings, notes, and follow-ups on macOS. Record in Hex; review the finished transcript in Scribe.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-library-dark.png">
-  <img src="docs/screenshots/5-library.png" alt="Meeting library organized by folder and tag" width="1280">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/2-summary-dark.png">
+  <img src="docs/screenshots/2-summary.png" alt="Scribe's meeting library with a selected call, its decisions, and action items" width="1280">
 </picture>
 
 ## What's new in v0.4.0
@@ -26,11 +26,11 @@ Organize your meetings, notes, and follow-ups on macOS. Record in Hex; review th
   <img src="docs/screenshots/3-note-highlight.png" alt="A note highlights its surrounding transcript" loading="lazy" width="1280">
 </picture>
 
-### Summaries
+### Transcripts
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/2-summary-dark.png">
-  <img src="docs/screenshots/2-summary.png" alt="Meeting summary with decisions and action items" loading="lazy" width="1280">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-library-dark.png">
+  <img src="docs/screenshots/5-library.png" alt="A timestamped transcript beside the meeting list" loading="lazy" width="1280">
 </picture>
 
 ### Todos
@@ -45,6 +45,13 @@ Organize your meetings, notes, and follow-ups on macOS. Record in Hex; review th
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/6-ask-meetings-dark.png">
   <img src="docs/screenshots/6-ask-meetings.png" alt="An answer with citations to saved meetings" loading="lazy" width="1280">
+</picture>
+
+### Settings
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/4-settings-dark.png">
+  <img src="docs/screenshots/4-settings.png" alt="Connections settings for Hex, Google Calendar, and Linear" loading="lazy" width="1280">
 </picture>
 
 Screenshots use demo data.

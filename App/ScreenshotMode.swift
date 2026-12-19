@@ -33,11 +33,9 @@ enum ScreenshotMode {
             let window = CGSize(width: 1280, height: 800)
 
             let roadmap = try await roadmapMeeting(db)
-            let finished = try await finishedMeeting(db, withSummary: true)
+            let finished = try await finishedMeeting(db)
             await finished.ask("What does Acme Billing charge for usage-based plans?")
-            let review = try await finishedMeeting(db, withSummary: false)
-            review.focusedNote = review.notes.first { $0.flagged }
-            try await organize(db, roadmap: roadmap.id, vendorCalls: [finished.id, review.id])
+            try await organize(db, roadmap: roadmap.id, vendorCall: finished.id)
             await model.library.reload()
             model.libraryQuestions.ask("What did we decide about billing?") {
                 MeetingLibraryQA(llm: DemoLibraryLLM(), search: db.meetingSearch)
@@ -48,12 +46,16 @@ enum ScreenshotMode {
             await model.todos.reload()
 
             let shots: [(String, MeetingViewModel?, Route)] = [
-                ("1-saved-meeting", roadmap, .meeting), ("2-summary", finished, .meeting), ("3-note-highlight", review, .meeting),
-                ("4-settings", nil, .settings), ("5-library", nil, .library),
+                ("1-saved-meeting", roadmap, .meeting), ("2-summary", finished, .meeting), ("3-note-highlight", finished, .meeting),
+                ("4-settings", nil, .settings), ("5-library", finished, .meeting),
                 ("6-ask-meetings", nil, .libraryQuestions),
                 ("7-todos", nil, .todos),
             ]
             for (name, vm, route) in shots {
+                if vm === finished {
+                    finished.showSummary = name == "2-summary"
+                    finished.focusedNote = name == "3-note-highlight" ? finished.notes.first { $0.flagged } : nil
+                }
                 model.display(vm, route: route)
                 for (suffix, appearance) in [("", NSAppearance.Name.aqua), ("-dark", .darkAqua)] {
                     try await snapshot(MainView(app: model), size: window, appearance: appearance, to: dir.appending(path: "\(name)\(suffix).png"))
@@ -81,7 +83,7 @@ enum ScreenshotMode {
         return vm
     }
 
-    private static func finishedMeeting(_ db: ScribeDatabase, withSummary: Bool) async throws -> MeetingViewModel {
+    private static func finishedMeeting(_ db: ScribeDatabase) async throws -> MeetingViewModel {
         let meeting = Meeting(title: "Acme Billing — vendor call", app: .meet, startedAt: .now.addingTimeInterval(-3600), endedAt: .now.addingTimeInterval(-1800))
         try await db.meetings.save(meeting)
         let lines: [(Speaker, TimeInterval, String)] = [
@@ -104,33 +106,29 @@ enum ScreenshotMode {
         for (t, text, flagged) in [(22.0, "Dry-run import, diff invoices first", false), (72.0, "Contractor budget not approved", true), (84.0, "Quote + DPA from Acme by Friday", false)] {
             try await db.notes.save(Note(meetingID: meeting.id, text: text, timestamp: t, flagged: flagged))
         }
-        if withSummary {
-            try await db.summaries.save(
-                MeetingSummary(
-                    meetingID: meeting.id, templateID: "sales",
-                    overview: "Acme walked through migrating existing subscriptions with a dry-run import and invoice diff. Pricing is volume-based plus a platform fee; a written quote is pending.",
-                    decisions: ["Run a dry-run import before going live", "Target the dry run for the week of the 10th"],
-                    actionItems: [
-                        ActionItem(task: "Send a quote and standard DPA", owner: "Acme", due: "Friday"),
-                        ActionItem(task: "Get finance sign-off on the migration plan", owner: "Me"),
-                    ],
-                    openQuestions: ["What's the platform fee at our volume?"],
-                    flagged: ["Budget for a second contractor isn't approved, so migration staffing is at risk"]))
-        }
+        try await db.summaries.save(
+            MeetingSummary(
+                meetingID: meeting.id, templateID: "sales",
+                overview: "Acme walked through migrating existing subscriptions with a dry-run import and invoice diff. Pricing is volume-based plus a platform fee; a written quote is pending.",
+                decisions: ["Run a dry-run import before going live", "Target the dry run for the week of the 10th"],
+                actionItems: [
+                    ActionItem(task: "Send a quote and standard DPA", owner: "Acme", due: "Friday"),
+                    ActionItem(task: "Get finance sign-off on the migration plan", owner: "Me"),
+                ],
+                openQuestions: ["What's the platform fee at our volume?"],
+                flagged: ["Budget for a second contractor isn't approved, so migration staffing is at risk"]))
         return try await MeetingViewModel.review(
             meeting, transcripts: db.transcripts, noteRepository: db.notes, summaries: db.summaries,
             qa: QAEngine(llm: DemoLLM()), summarizer: nil, meetings: db.meetings)
     }
 
     /// Folders, tags and a few older meetings so the library has something to show.
-    private static func organize(_ db: ScribeDatabase, roadmap: UUID, vendorCalls: [UUID]) async throws {
+    private static func organize(_ db: ScribeDatabase, roadmap: UUID, vendorCall: UUID) async throws {
         let vendors = try await db.library.createFolder(named: "Vendors")
         let product = try await db.library.createFolder(named: "Product")
         let oneOnOnes = try await db.library.createFolder(named: "1:1s")
-        for id in vendorCalls {
-            try await db.library.move(meetingID: id, toFolder: vendors.id)
-            try await db.library.setTags(["acme", "billing"], meetingID: id)
-        }
+        try await db.library.move(meetingID: vendorCall, toFolder: vendors.id)
+        try await db.library.setTags(["acme", "billing"], meetingID: vendorCall)
         try await db.library.move(meetingID: roadmap, toFolder: product.id)
         try await db.library.setTags(["roadmap", "q4"], meetingID: roadmap)
         let older: [(String, MeetingApp, Double, UUID?, [String])] = [
@@ -166,6 +164,9 @@ enum ScreenshotMode {
         window.makeKeyAndOrderFront(nil)
         // Let event streams, async loads and layout settle.
         try await Task.sleep(for: .milliseconds(800))
+        // Capture the title field without AppKit's active field editor.
+        window.makeFirstResponder(nil)
+        await Task.yield()
         guard let frame = hosting.superview else { throw CocoaError(.fileWriteUnknown) }
         frame.layoutSubtreeIfNeeded()
         guard let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { throw CocoaError(.fileWriteUnknown) }
