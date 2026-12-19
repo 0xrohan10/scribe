@@ -38,8 +38,13 @@ struct UIDemo: AsyncParsableCommand {
 
         try await step("open the saved fixture meeting") {
             try await app.menu("Open Scribe")
-            try await app.wait("the meeting in Recents") { app.all("sidebar.recent").first }.perform(kAXPressAction)
+            try await app.wait("the meeting in the list") { app.all("library.open").first }.perform(kAXPressAction)
             _ = try await waitFor("transcript.segment", containing: "Thanks everyone for joining")
+            _ = try await app.wait("the meeting list beside the transcript") { app.all("library.meeting").first }
+            try app.press("Notes")
+            _ = try await app.wait("notes beside the meeting list") {
+                app.all("notes").isEmpty ? nil : app.all("library.meeting").first
+            }
         }
 
         try await step("add a flagged note") {
@@ -56,6 +61,10 @@ struct UIDemo: AsyncParsableCommand {
         }
 
         try await step("'what did they just say?' is answered from the transcript") {
+            try app.press("meeting.panel")
+            _ = try await app.wait("the inspector in place of the meeting list") {
+                app.all("library.meeting").isEmpty ? app.all("Ask").first : nil
+            }
             try app.press("Ask")  // The side panel's tab.
             try await app.type("what did they just say?", into: try app.find("ask.field"), submit: true)
             _ = try await waitFor("ask.answer", containing: "DPA timeline")
@@ -68,7 +77,9 @@ struct UIDemo: AsyncParsableCommand {
         }
 
         try await step("tag the meeting from its header") {
-            try await app.type("acme", into: try app.find("organize.addTag"), submit: true)
+            try app.press("meeting.organize")
+            let field = try await app.wait("the tag field") { app.all("organize.addTag").first }
+            try await app.type("acme", into: field, submit: true)
             _ = try await waitFor("tag", containing: "acme")
         }
 
@@ -114,9 +125,13 @@ struct UIDemo: AsyncParsableCommand {
             _ = try await app.wait("the name field to close") { app.all("sidebar.folderName").isEmpty ? true : nil }
         }
 
-        try await step("go back to the meeting from Recents and file it into the folder") {
-            try await app.wait("the meeting in Recents") { app.all("sidebar.recent").first }.perform(kAXPressAction)
+        try await step("go back to the meeting and file it into the folder") {
+            try app.press("sidebar.all")
+            _ = try await app.wait("the previous detail to close") { app.all("meeting.title").isEmpty ? true : nil }
+            try await app.wait("the meeting in the list") { app.all("library.open").first }.perform(kAXPressAction)
             _ = try await app.wait("the meeting title") { app.all("meeting.title").first }
+            if app.all("organize.folder").isEmpty { try app.press("meeting.organize") }
+            _ = try await app.wait("the folder menu") { app.all("organize.folder").first }
             try app.press("organize.folder")
             let item = try await app.wait("the Vendors menu item") {
                 app.all("organize.folder").first?.descendants().first { $0.role == kAXMenuItemRole && $0.title == "Vendors" }

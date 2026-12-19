@@ -67,6 +67,16 @@ enum CalendarUICheck {
         guard find("Save configuration")?.isEnabled == false, !connect.isEnabled else {
             throw CheckError("An ID alone must not enable setup.")
         }
+        let about = try await wait("About tab") { find("About") }
+        try about.press()
+        _ = try await wait("version information") {
+            elements().first { $0.attribute(kAXValueAttribute) as String? == "Version" }
+        }
+        let connections = try await wait("Connections tab") { find("Connections") }
+        try connections.press()
+        _ = try await wait("unsaved client ID after switching tabs") {
+            find("calendars.clientID")?.attribute(kAXValueAttribute) as String? == "ui-test.apps.googleusercontent.com" ? true : nil
+        }
         let secret = try await wait("Desktop client secret field") { find("calendars.clientSecret") }
         try await type("ui-test-fixture", into: secret)
         let save = try await wait("enabled Save configuration button") {
@@ -75,6 +85,25 @@ enum CalendarUICheck {
         try save.press()
         _ = try await wait("Add Google account to become enabled after Save") {
             find("calendars.connect").flatMap { $0.isEnabled ? $0 : nil }
+        }
+
+        let ai = try await wait("AI settings tab") { find("AI & Search") }
+        try ai.press()
+        // The offline fixture has no API key, so model selection falls back to a text field.
+        func modelField() -> Element? {
+            elements().first {
+                $0.attribute(kAXRoleAttribute) as String? == kAXTextFieldRole &&
+                    $0.attribute(kAXSubroleAttribute) as String? != kAXSecureTextFieldSubrole
+            }
+        }
+        let model = try await wait("manual model field") { modelField() }
+        try await type("draft-model", into: model)
+        _ = try await wait("model draft") { modelField()?.attribute(kAXValueAttribute) as String? == "draft-model" ? true : nil }
+        try about.press()
+        _ = try await wait("model field to close") { modelField() == nil ? true : nil }
+        try ai.press()
+        _ = try await wait("model draft after switching tabs") {
+            modelField()?.attribute(kAXValueAttribute) as String? == "draft-model" ? true : nil
         }
 
         let upcoming = try await wait("Upcoming sidebar item") { find("sidebar.upcoming") }
@@ -96,7 +125,7 @@ enum CalendarUICheck {
         _ = try await wait("saved Desktop client ID after changing pages") {
             find("calendars.clientID")?.attribute(kAXValueAttribute) as String? == "ui-test.apps.googleusercontent.com" ? true : nil
         }
-        print("PASS: clean test preferences, OAuth setup, configuration save, Upcoming empty state, and Settings navigation.")
+        print("PASS: clean preferences, OAuth setup, unsaved calendar and model drafts, configuration save, Upcoming and Settings navigation.")
     }
 
     @MainActor private static func wait<T>(_ description: String, _ check: () -> T?) async throws -> T {

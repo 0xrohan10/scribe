@@ -19,6 +19,7 @@ public struct LibraryEntry: Sendable, Identifiable, Hashable {
     public var folderID: UUID?
     public var tags: [String]
     public var hasTranscript: Bool
+    public var summaryPreview: String?
 
     public var id: UUID { meeting.id }
 

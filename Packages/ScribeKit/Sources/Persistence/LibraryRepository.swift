@@ -73,8 +73,9 @@ struct GRDBLibraryRepository: LibraryRepository {
             let rows = try Row.fetchAll(db, sql: """
                 SELECT meeting.*, EXISTS (
                     SELECT 1 FROM segment WHERE meetingID = meeting.id AND isFinal AND trim(text) <> ''
-                ) AS hasTranscript
-                FROM meeting ORDER BY startedAt DESC
+                ) AS hasTranscript, substr(json_extract(s.payload, '$.overview'), 1, 160) AS preview
+                FROM meeting LEFT JOIN summary s ON s.meetingID = meeting.id AND json_valid(s.payload)
+                ORDER BY meeting.startedAt DESC
                 """)
             var tags: [UUID: [String]] = [:]
             for tag in try MeetingTagRecord.order(Column("name").collating(.localizedCaseInsensitiveCompare)).fetchAll(db) {
@@ -82,8 +83,10 @@ struct GRDBLibraryRepository: LibraryRepository {
             }
             return try rows.map { row in
                 let meeting = try MeetingRecord(row: row).model
-                return LibraryEntry(meeting: meeting, folderID: row["folderID"], tags: tags[meeting.id] ?? [],
-                                    hasTranscript: row["hasTranscript"])
+                var entry = LibraryEntry(meeting: meeting, folderID: row["folderID"], tags: tags[meeting.id] ?? [],
+                                         hasTranscript: row["hasTranscript"])
+                entry.summaryPreview = row["preview"]
+                return entry
             }
         }
     }

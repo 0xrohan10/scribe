@@ -19,6 +19,10 @@ enum HexConnectionStatus {
     case connecting, connected, retrying
 }
 
+enum SettingsTab {
+    case connections, ai, vocabulary, about
+}
+
 /// Owns the stores, configures providers, and manages meeting state.
 @MainActor @Observable
 final class AppModel {
@@ -33,6 +37,7 @@ final class AppModel {
     private(set) var hexConnectionStatus: HexConnectionStatus = .connecting
     private(set) var shown: MeetingViewModel?
     var route: Route = .library
+    var settingsTab: SettingsTab = .connections
     private(set) var recentMeetings: [Meeting] = []
     var lastError: String?
 
@@ -136,9 +141,10 @@ final class AppModel {
         showWindow()
     }
 
-    func showSettings() {
+    func showSettings(_ tab: SettingsTab = .connections) {
         // Rebuild the meeting's AI clients on its next open, using the saved settings and keys.
         shown = nil
+        settingsTab = tab
         route = .settings
         showWindow()
     }

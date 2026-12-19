@@ -4,12 +4,26 @@ import SwiftUI
 /// The main window's sidebar and selected page.
 struct MainView: View {
     let app: AppModel
+    @State private var showPanel = false
+    @State private var showSidebar = true
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(app: app, library: app.library)
-                .frame(width: 256)
-            Rectangle().fill(Theme.border).frame(width: 1).ignoresSafeArea()
+            if showSidebar {
+                Sidebar(app: app, library: app.library, showSidebar: $showSidebar)
+                    .frame(width: 212)
+                Divider().ignoresSafeArea()
+            } else {
+                Button("Show sidebar", systemImage: "sidebar.left") { showSidebar = true }
+                    .buttonStyle(.borderless).labelStyle(.iconOnly)
+                    .padding(10).frame(maxHeight: .infinity, alignment: .top)
+            }
+            if (app.route == .library || (app.route == .meeting && !showPanel)), !app.library.entries.isEmpty {
+                LibraryView(app: app, library: app.library)
+                    .frame(width: 306)
+                    .background(Theme.list.ignoresSafeArea())
+                Divider().ignoresSafeArea()
+            }
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.background.ignoresSafeArea())
@@ -18,6 +32,8 @@ struct MainView: View {
         .foregroundStyle(Theme.text)
         .tint(Theme.highlight)
         .frame(minWidth: 980, minHeight: 600)
+        .onChange(of: app.route) { showPanel = false }
+        .onChange(of: app.shown?.id, initial: true) { showPanel = app.shown?.focusedNote != nil }
         .alert(
             "Couldn't update the library",
             isPresented: Binding(get: { app.library.lastError != nil }, set: { if !$0 { app.library.lastError = nil } })
@@ -32,7 +48,11 @@ struct MainView: View {
         ZStack {
             switch app.route {
             case .library:
-                LibraryView(app: app, library: app.library).transition(.opacity)
+                if app.library.entries.isEmpty {
+                    Greeting(app: app)
+                } else {
+                    ContentUnavailableView("Select a meeting", systemImage: "tray")
+                }
             case .libraryQuestions:
                 LibraryQuestionsView(app: app, model: app.libraryQuestions).transition(.opacity)
             case .todos:
@@ -41,7 +61,7 @@ struct MainView: View {
                 UpcomingView(app: app, model: app.calendars).transition(.opacity)
             case .meeting:
                 if let vm = app.shown {
-                    MeetingView(vm: vm, app: app).id(vm.id).transition(.opacity)
+                    MeetingView(vm: vm, app: app, showPanel: $showPanel).id(vm.id).transition(.opacity)
                 }
             case .settings:
                 SettingsView(model: app).transition(.opacity)
@@ -54,6 +74,7 @@ struct MainView: View {
 struct Sidebar: View {
     let app: AppModel
     @Bindable var library: LibraryModel
+    @Binding var showSidebar: Bool
     /// True while a new folder is being named inline.
     @State private var isNamingFolder = false
     @State private var folderDraft = ""
@@ -65,7 +86,12 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScribeLogo()
+            HStack {
+                ScribeLogo()
+                Spacer()
+                Button("Hide sidebar", systemImage: "sidebar.left") { showSidebar = false }
+                    .buttonStyle(.borderless).labelStyle(.iconOnly)
+            }
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
                 .padding(.bottom, 14)
@@ -112,7 +138,7 @@ struct Sidebar: View {
                         }
                     }
 
-                    if !library.entries.isEmpty {
+                    if app.route != .library && app.route != .meeting && app.route != .settings && !library.entries.isEmpty {
                         SectionHeader(title: "Recents")
                         ForEach(library.entries.prefix(20)) { entry in
                             recentRow(entry.meeting).transition(.rise)
@@ -165,7 +191,7 @@ struct Sidebar: View {
 
     private func row(_ title: String, icon: String, count: Int? = nil, filter: LibraryFilter) -> some View {
         SidebarRow(
-            title: title, icon: icon, count: count, isSelected: app.route == .library && library.selection == filter,
+            title: title, icon: icon, count: count, isSelected: (app.route == .library || app.route == .meeting) && library.selection == filter,
             isTargeted: dropTarget == filter
         ) {
             app.showLibrary(filter)
@@ -209,9 +235,10 @@ private struct SidebarRow: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if let icon {
-                    Image(systemName: icon).frame(width: 18).foregroundStyle(isSelected ? Theme.text : Theme.secondary)
+                    Image(systemName: icon).frame(width: 18).foregroundStyle(Theme.highlight)
                 }
                 Text(title).lineLimit(1).truncationMode(.tail)
+                    .foregroundStyle(isSelected ? Theme.highlight : Theme.text)
                 Spacer(minLength: 4)
                 if let count, count > 0 {
                     Text("\(count)").font(.system(size: 11).monospacedDigit()).foregroundStyle(Theme.tertiary)
@@ -222,7 +249,7 @@ private struct SidebarRow: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(
-                isTargeted ? Theme.highlight.opacity(0.12) : isSelected ? Theme.hover : isHovered ? Theme.hover.opacity(0.5) : .clear,
+                isTargeted || isSelected ? Theme.highlight.opacity(0.12) : isHovered ? Theme.highlight.opacity(0.05) : .clear,
                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)
             )
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.highlight.opacity(isTargeted ? 0.5 : 0)))

@@ -18,7 +18,7 @@ struct TranscriptView: View {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if vm.transcript.isEmpty {
                         Text("No transcript.")
-                            .font(.system(size: 15))
+                            .font(.system(size: 13))
                             .foregroundStyle(Theme.secondary)
                             .padding(.top, 60)
                             .frame(maxWidth: .infinity)
@@ -30,7 +30,7 @@ struct TranscriptView: View {
                 }
                 .frame(maxWidth: 720)
                 .padding(.horizontal, 28)
-                .padding(.vertical, 20)
+                .padding(.vertical, 12)
                 .frame(maxWidth: .infinity)
                 .motion(Motion.quick, value: vm.transcript.segments.map(\.id))
                 .motion(value: highlighted)
@@ -59,7 +59,7 @@ private struct SegmentRow: View {
                 .font(.system(size: 11).monospacedDigit())
                 .foregroundStyle(Theme.tertiary)
             Text(segment.text)
-                .font(.system(size: 15))
+                .font(.system(size: 13))
                 .lineSpacing(4)
                 .foregroundStyle(segment.isFinal ? Theme.text : Theme.secondary)
                 .textSelection(.enabled)

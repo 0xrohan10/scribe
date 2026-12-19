@@ -60,7 +60,7 @@ xcodegen generate
 open Scribe.xcodeproj
 ```
 
-Build and run in Xcode. Enable **Settings ▸ Hex ▸ Import meetings from Hex** before starting a meeting in Hex. Once the transcript appears in your library, you can add notes, request a summary, or [ask questions across meetings](docs/guide.md#ask-across-saved-meetings) with citations.
+Build and run in Xcode. Enable **Settings ▸ Connections ▸ Import meetings from Hex** before starting a meeting in Hex. Once the transcript appears in your library, you can add notes, request a summary, or [ask questions across meetings](docs/guide.md#ask-across-saved-meetings) with citations.
 
 For Google Calendar, [set up a Desktop OAuth client](docs/guide.md#set-up-google-sign-in) and save both its client ID and client secret in Scribe.
 

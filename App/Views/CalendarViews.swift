@@ -7,22 +7,25 @@ struct CalendarSettingsSection: View {
     @State private var clientID = ""
     @State private var clientSecret = ""
     @State private var savedSecret = ""
+    @State private var loadedConfiguration = false
     @State private var disconnecting: CalendarModel.Connection?
 
     private var trimmedID: String { clientID.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var trimmedSecret: String { clientSecret.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        Section("Google Calendar") {
-            Text("Connect Google accounts and choose which calendars appear in Upcoming. Scribe can read events but cannot change them.")
+        Section {
+            Text("Choose which calendars appear in Upcoming. Scribe has read-only access.")
                 .font(.system(size: 12)).foregroundStyle(Theme.secondary)
             if model.connections.isEmpty {
                 Group {
                     TextField("Desktop client ID", text: $clientID)
+                        .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("calendars.clientID")
                     SecureField("Desktop client secret", text: $clientSecret)
+                        .textFieldStyle(.roundedBorder)
                         .accessibilityIdentifier("calendars.clientSecret")
-                    Text("Save both the ID and secret from the same Desktop app OAuth client. Enable the Google Calendar API for its project. See docs/guide.md for setup.")
+                    Text("Use the ID and secret from the same Desktop OAuth client. Enable the Google Calendar API for its project.")
                         .font(.system(size: 12)).foregroundStyle(Theme.secondary)
                     Button("Save configuration") {
                         do {
@@ -77,8 +80,12 @@ struct CalendarSettingsSection: View {
             if let error = model.lastError {
                 Text(error).font(.system(size: 12)).foregroundStyle(Theme.recording)
             }
+        } header: {
+            Label("Google Calendar", systemImage: "calendar")
         }
         .onAppear {
+            guard !loadedConfiguration else { return }
+            loadedConfiguration = true
             clientID = model.clientID
             clientSecret = model.clientSecret
             savedSecret = trimmedSecret
@@ -108,7 +115,7 @@ struct UpcomingView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(model.showingRecent ? "Recent meetings" : "Upcoming").font(Theme.serif(30))
+                    Text(model.showingRecent ? "Recent meetings" : "Upcoming").font(Theme.pageTitle)
                     Text(model.showingRecent ? "Link meetings from the past seven days to saved transcripts." :
                             "Next seven days. Find finished meetings in Recent.")
                         .font(.system(size: 13)).foregroundStyle(Theme.secondary)
@@ -236,7 +243,7 @@ private struct TranscriptPicker: View {
         }
         let selected = matches.first { $0.id == selection }
         VStack(alignment: .leading, spacing: 14) {
-            Text("Link transcript").font(Theme.serif(24))
+            Text("Link transcript").font(Theme.listTitle)
             Text(event.title).font(.headline)
             Text(event.start.formatted(date: .abbreviated, time: .shortened))
                 .foregroundStyle(Theme.secondary)

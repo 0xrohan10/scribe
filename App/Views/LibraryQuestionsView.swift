@@ -11,7 +11,7 @@ struct LibraryQuestionsView: View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Ask your meetings").font(Theme.serif(30))
+                    Text("Ask your meetings").font(Theme.pageTitle)
                     Text("Across all saved transcripts, notes, and summaries.")
                         .font(.system(size: 13)).foregroundStyle(Theme.secondary)
                 }
@@ -78,7 +78,7 @@ struct LibraryQuestionsView: View {
                 Text("Excerpts from matching and related meetings are sent to your AI provider. No web search.")
                     .font(.system(size: 11)).foregroundStyle(Theme.secondary)
                 Spacer()
-                Button("AI Settings") { app.showSettings() }.buttonStyle(.borderless).font(.system(size: 11))
+                Button("AI Settings") { app.showSettings(.ai) }.buttonStyle(.borderless).font(.system(size: 11))
             }
             .padding(.top, 8)
             .padding(.bottom, 20)

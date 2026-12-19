@@ -1,7 +1,7 @@
 import Core
 import SwiftUI
 
-/// Lists meetings for the selected folder or tag in a centered column.
+/// Search and date-grouped meetings beside the selected meeting.
 struct LibraryView: View {
     let app: AppModel
     @Bindable var library: LibraryModel
@@ -10,28 +10,20 @@ struct LibraryView: View {
     @State private var reviewingFolders = false
 
     var body: some View {
-        if library.entries.isEmpty {
-            Greeting(app: app)
-        } else {
-            let entries = library.visibleEntries
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(title).font(Theme.serif(30)).lineLimit(1)
-                        Text(library.isSearching ? "Searching…" : subtitle(entries.count))
-                            .font(.system(size: 13)).foregroundStyle(Theme.secondary)
-                    }
-                    Spacer()
-                    Button("Organize", systemImage: "folder.badge.plus") { reviewingFolders = true }
-                        .help("Organize unfiled meetings or review suggested folders")
-                    searchField
-                }
-                .frame(maxWidth: 760, alignment: .leading)
-                .padding(.horizontal, 40)
-                .padding(.top, 28)
-                .padding(.bottom, 16)
-                .frame(maxWidth: .infinity)
-
+        let entries = library.visibleEntries
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(title).font(Theme.listTitle).lineLimit(1)
+                Spacer()
+                if library.isSearching { ProgressView().controlSize(.small) }
+                Button("Organize", systemImage: "folder.badge.plus") { reviewingFolders = true }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .help("Organize unfiled meetings or review suggested folders")
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
+            searchField.padding(.horizontal, 16)
+            ScrollViewReader { proxy in
                 ScrollView {
                     if let error = library.searchError {
                         Text(error).foregroundStyle(Theme.recording).padding(.top, 24)
@@ -42,24 +34,32 @@ struct LibraryView: View {
                             .foregroundStyle(Theme.secondary)
                             .padding(.top, 24)
                     }
-                    LazyVStack(spacing: 6) {
-                        ForEach(entries) { entry in
-                            card(entry).transition(.rise)
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                            let date = entry.meeting.startedAt
+                            if index == 0 || !Calendar.current.isDate(date, inSameDayAs: entries[index - 1].meeting.startedAt) {
+                                Text(dayLabel(date))
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(Theme.secondary)
+                                    .padding(.leading, 10).padding(.top, 12).padding(.bottom, 5)
+                            }
+                            card(entry).id(entry.id)
                         }
                     }
-                    .frame(maxWidth: 760)
-                    .padding(.horizontal, 40)
-                    .padding(.bottom, 24)
-                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 16)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("library.meetings")
-                    .motion(Motion.quick, value: entries)
                 }
+                .padding(.horizontal, 10)
                 .id(library.searchTerm)
+                .id(library.selection)
+                .onAppear {
+                    if app.route == .meeting, let id = app.shown?.id { proxy.scrollTo(id) }
+                }
             }
-            .task(id: library.searchRequest) { await library.search() }
-            .sheet(isPresented: $reviewingFolders) { FolderReview(library: library) }
         }
+        .task(id: library.searchRequest) { await library.search() }
+        .sheet(isPresented: $reviewingFolders) { FolderReview(library: library) }
     }
 
     private var searchField: some View {
@@ -82,15 +82,16 @@ struct LibraryView: View {
             }
         }
         .buttonStyle(.plain)
-        .padding(8)
-        .frame(width: 250)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(searchFocused ? Theme.highlight : Theme.border))
+        .font(.system(size: 12))
+        .padding(7)
+        .background(Theme.text.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(searchFocused ? Theme.highlight : .clear))
     }
 
     private func card(_ entry: LibraryEntry) -> some View {
         MeetingCard(
-            entry: entry, folder: library.folder(id: entry.folderID), showsFolder: library.selection == .all
+            entry: entry, folder: library.folder(id: entry.folderID),
+            selected: app.route == .meeting && app.shown?.id == entry.id
         ) {
             app.openPast(entry.meeting)
         }
@@ -116,8 +117,10 @@ struct LibraryView: View {
         }
     }
 
-    private func subtitle(_ count: Int) -> String {
-        return count == 1 ? "1 meeting" : "\(count) meetings"
+    private func dayLabel(_ date: Date) -> String {
+        if Calendar.current.isDateInToday(date) { return "Today" }
+        if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
+        return date.formatted(date: .abbreviated, time: .omitted)
     }
 }
 
@@ -131,7 +134,7 @@ private struct FolderReview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Organize meetings").font(Theme.serif(24))
+            Text("Organize meetings").font(Theme.listTitle)
             Text("Auto-organize checks all unfiled meetings against existing folders and creates folders for recurring groups. Or review individual suggestions below.")
                 .foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -230,7 +233,7 @@ private struct FolderGroup: View {
 }
 
 /// The empty library with a link to import settings.
-private struct Greeting: View {
+struct Greeting: View {
     let app: AppModel
     /// Animates the mark, greeting, description, and button in sequence on first appearance.
     @State private var appeared = false
@@ -243,7 +246,7 @@ private struct Greeting: View {
                 .accessibilityHidden(true)
                 .foregroundStyle(Theme.secondary)
                 .rise(isShown: appeared)
-            Text(greeting).font(Theme.serif(34))
+            Text(greeting).font(Theme.pageTitle)
                 .rise(isShown: appeared, delay: 0.06)
             Text(app.settings.hexImportEnabledSince == nil ? "Turn on Hex import in Settings to add new meetings to your library." : "New meetings appear here after they finish in Hex.")
                 .font(.system(size: 14))
@@ -273,46 +276,47 @@ private struct Greeting: View {
 private struct MeetingCard: View {
     let entry: LibraryEntry
     let folder: Folder?
-    let showsFolder: Bool
+    let selected: Bool
     let open: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         Button(action: open) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(entry.meeting.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
-                    Spacer()
-                    if showsFolder, let folder {
-                        Label(folder.name, systemImage: "folder").font(.system(size: 12)).foregroundStyle(Theme.secondary)
-                    }
+                    Text(entry.meeting.title).font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(selected ? Color.white : Theme.text)
+                    Spacer(minLength: 0)
+                    Text(entry.meeting.startedAt, style: .time).fixedSize()
                 }
-                HStack(spacing: 6) {
-                    Text(entry.meeting.startedAt.formatted(date: .abbreviated, time: .shortened))
-                    if let app = entry.meeting.app { Text("·"); Text(app.displayName) }
-                    if let ended = entry.meeting.endedAt {
-                        Text("·")
-                        Text(ended.timeIntervalSince(entry.meeting.startedAt).clockString).monospacedDigit()
-                    }
-                }
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.secondary)
-                if !entry.tags.isEmpty {
-                    HStack(spacing: 4) { ForEach(entry.tags, id: \.self) { TagChip(name: $0) } }
-                }
+                Text(entry.summaryPreview ?? source)
+                Text(([folder?.name ?? "Unfiled"] + entry.tags.map { "#\($0)" }).joined(separator: "   "))
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .font(.system(size: 11))
+            .lineLimit(1)
+            .foregroundStyle(selected ? Color.white.opacity(0.9) : Theme.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isHovered ? Theme.surface : Theme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.border.opacity(isHovered ? 1 : 0.6)))
+            .background(selected ? Theme.selection : isHovered ? Theme.hover : .clear, in: RoundedRectangle(cornerRadius: 9))
+            .overlay(alignment: .bottom) {
+                if !selected && !isHovered { Divider().padding(.horizontal, 10) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .accessibilityIdentifier("library.open")
+        .help("\(entry.meeting.title) · \(source)")
         .onHover { isHovered = $0 }
         .motion(Motion.press, value: isHovered)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.meeting")
+    }
+
+    private var source: String {
+        let meeting = entry.meeting
+        let duration = meeting.endedAt.map { $0.timeIntervalSince(meeting.startedAt).clockString }
+        return [meeting.app?.displayName ?? "Meeting", duration].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

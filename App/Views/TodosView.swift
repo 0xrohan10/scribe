@@ -12,7 +12,7 @@ struct TodosView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Todos").font(Theme.serif(30))
+                Text("Todos").font(Theme.pageTitle)
                 Text("\(model.openCount) open · Add your own tasks or follow up on meeting action items.")
                     .font(.system(size: 13)).foregroundStyle(Theme.secondary)
             }
@@ -176,7 +176,7 @@ struct TodoEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(item.title.isEmpty ? "New todo" : "Edit todo").font(Theme.serif(26))
+            Text(item.title.isEmpty ? "New todo" : "Edit todo").font(Theme.listTitle)
             Form {
                 TextField("Title", text: $title).focused($titleFocused).accessibilityIdentifier("todo.editor.title")
                 TextField("Owner (optional)", text: $owner).accessibilityIdentifier("todo.editor.owner")

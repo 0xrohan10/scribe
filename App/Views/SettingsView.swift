@@ -5,53 +5,92 @@ import SwiftUI
 
 struct SettingsView: View {
     @Bindable var model: AppModel
+    @State private var visited: Set<SettingsTab> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Settings")
-                .font(Theme.serif(30))
-                .padding(.horizontal, 20)
-                .padding(.bottom, 4)
-            Form {
-                Section("Hex") {
-                    Toggle("Import meetings from Hex", isOn: Binding(
-                        get: { model.settings.hexImportEnabledSince != nil },
-                        set: { model.settings.setHexImportEnabled($0) }))
-                    if model.settings.hexImportEnabledSince != nil {
-                        switch model.hexConnectionStatus {
-                        case .connecting: Text("Connecting to Hex…")
-                        case .connected: Text("Connected to Hex. Listening for completed meetings.")
-                        case .retrying: Text("Hex connection unavailable. Scribe will retry automatically. Check that Hex is running from /Applications and its local API is on.")
-                        }
-                    }
-                    Text("Import completed meetings that start in Hex after you turn this on. Turning it off keeps the meetings already in your library.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Settings").font(Theme.pageTitle)
+                Spacer()
+                Picker("Settings category", selection: $model.settingsTab) {
+                    Text("Connections").tag(SettingsTab.connections)
+                    Text("AI & Search").tag(SettingsTab.ai)
+                    Text("Vocabulary").tag(SettingsTab.vocabulary)
+                    Text("About").tag(SettingsTab.about)
                 }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+            }
+            .padding(.horizontal, 20)
+            tabs
+                .onChange(of: model.settingsTab, initial: true) { visited.insert(model.settingsTab) }
+        }
+        .frame(maxWidth: 720)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var tabs: some View {
+        ZStack {
+            page(.connections) {
+                hex
+                CalendarSettingsSection(model: model.calendars)
+                LinearSettings(store: model.linearKey)
+            }
+            page(.ai) {
                 ProviderSection(
-                    title: "AI (Q&A and summaries)", registry: Providers.llm,
+                    title: "Questions and summaries", registry: Providers.llm,
                     selection: Binding($model.settings.llmProviderID), allowsNone: false, model: model,
                     listModels: { d in
                         try await Providers.llm.make(id: d.id, config: model.settings.config(for: d, secrets: model.secrets)).availableModels()
                     })
                 ProviderSection(
-                    title: "Web search (Q&A)", registry: Providers.webSearch,
+                    title: "Web search", registry: Providers.webSearch,
                     selection: $model.settings.webSearchProviderID, allowsNone: true, model: model)
                 if model.settings.webSearchProviderID != nil {
                     ProviderSection(
                         title: "Only search when needed", registry: Providers.searchGate,
                         selection: $model.settings.searchGateProviderID, allowsNone: true, model: model)
                 }
-                LinearSettings(store: model.linearKey)
-                VocabularySection(vocabulary: $model.settings.vocabulary)
-                CalendarSettingsSection(model: model.calendars)
-                AboutSection()
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
+            page(.vocabulary) { VocabularySection(vocabulary: $model.settings.vocabulary) }
+            page(.about) { AboutSection() }
         }
-        .frame(maxWidth: 720)
-        .padding(.top, 40)
-        .frame(maxWidth: .infinity)
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .font(.system(size: 13))
+    }
+
+    // Keep drafts and scroll positions without loading providers before the first visit.
+    @ViewBuilder
+    private func page(_ tab: SettingsTab, @ViewBuilder content: () -> some View) -> some View {
+        let selected = model.settingsTab == tab
+        if selected || visited.contains(tab) {
+            Form(content: content)
+                .disabled(!selected)
+                .accessibilityHidden(!selected)
+                .allowsHitTesting(selected)
+                .opacity(selected ? 1 : 0)
+        }
+    }
+
+    private var hex: some View {
+        Section {
+            Toggle("Import meetings from Hex", isOn: Binding(
+                get: { model.settings.hexImportEnabledSince != nil },
+                set: { model.settings.setHexImportEnabled($0) }))
+            if model.settings.hexImportEnabledSince != nil {
+                switch model.hexConnectionStatus {
+                case .connecting: Text("Connecting to Hex…")
+                case .connected: Label("Connected to Hex", systemImage: "checkmark.circle")
+                case .retrying: Text("Retrying connection. Check that Hex is running from /Applications and its local API is on.")
+                }
+            }
+        } header: {
+            Label("Hex", systemImage: "waveform")
+        } footer: {
+            Text("Scribe imports meetings that start after you turn on import. Turning it off keeps saved meetings.")
+        }
     }
 }
 
@@ -62,9 +101,10 @@ private struct LinearSettings: View {
     @State private var message: String?
 
     var body: some View {
-        Section("Linear") {
+        Section {
             HStack {
                 SecureField(configured ? "Replace personal API key" : "Personal API key", text: $input)
+                    .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("linear.key")
                 Button("Save") { update { try store.save(input) } }
                     .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -73,10 +113,12 @@ private struct LinearSettings: View {
                 }
             }
             if let message { Text(message).foregroundStyle(.red) }
-            Text(configured ? "Key saved. Scribe shows the workspace before you create tickets." :
-                    "Enter a personal key for CargoGrid or AutoVentures with read and issue creation permissions.")
-            Text("Scribe stores this key unencrypted in its Application Support folder. Other apps running as you may be able to read it.")
-                .font(.caption).foregroundStyle(Theme.secondary)
+        } header: {
+            Label("Linear", systemImage: "square.stack")
+        } footer: {
+            Text(configured ? "Key saved. You can check the workspace before creating issues." :
+                    "Use a CargoGrid or AutoVentures key with read and issue creation permissions.")
+            Text("Scribe stores this key unencrypted in Application Support. Other apps running as you may read it.")
         }
         .onAppear { configured = store.isConfigured }
     }
@@ -144,7 +186,8 @@ private struct ProviderFields: View {
             .onAppear { apiKey = model.secrets.secret(for: descriptor.secretKey) ?? "" }
         }
         if descriptor.needsBaseURL, let defaultURL = descriptor.defaultBaseURL {
-            Toggle("Custom endpoint (Ollama, LM Studio, OpenRouter…)", isOn: $customEndpoint)
+            Toggle("Use a custom endpoint", isOn: $customEndpoint)
+                .help("Connect to Ollama, LM Studio, OpenRouter or another compatible endpoint.")
                 .onChange(of: customEndpoint) { _, on in if !on { model.settings.baseURLs[descriptor.id] = nil } }
             if customEndpoint {
                 CommitField(
@@ -213,10 +256,19 @@ private struct ModelPicker: View {
                 }
             }
             .task {
+                guard models == nil else { return }
                 do {
                     let list = try await load()
                     models = list
                     custom = !stored.isEmpty && !list.contains(stored)
+                } catch LLMError.http(let status, _) {
+                    loadError = switch status {
+                    case 401, 403: "Check your API key and model access."
+                    case 429: "Too many requests. Try again later."
+                    default: "Check your provider and endpoint (HTTP \(status))."
+                    }
+                } catch is CancellationError {
+                    return
                 } catch {
                     loadError = error.localizedDescription
                 }
@@ -226,7 +278,8 @@ private struct ModelPicker: View {
             CommitField(label: custom ? "Custom model" : "Model", prompt: defaultModel, stored: stored) { stored = $0 }
         }
         if let loadError {
-            Text("Couldn't load models: \(loadError)").font(.caption).foregroundStyle(.secondary)
+            Text("Couldn't load models. \(loadError) You can enter a model name manually.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -244,6 +297,7 @@ private struct CommitField: View {
     let stored: String
     let save: (String) throws -> Void
     @State private var draft = ""
+    @State private var initialized = false
     @State private var error: String?
 
     private var isDirty: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines) != stored }
@@ -271,7 +325,11 @@ private struct CommitField: View {
                 .frame(width: 70, alignment: .leading)
             }
         }
-        .onAppear { draft = stored }
+        .onAppear {
+            guard !initialized else { return }
+            initialized = true
+            draft = stored
+        }
         .onChange(of: stored) { _, new in draft = new }
         .onChange(of: draft) { error = nil }
         if let error {

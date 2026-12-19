@@ -52,7 +52,7 @@ The values in `project.yml` are placeholders.
 
 Run Hex from `/Applications/Hex.app` and turn on its local API in Hex settings. Scribe uses the CLI bundled with Hex. It does not enable the API for you.
 
-Turn on **Settings ▸ Hex ▸ Import meetings from Hex** before starting a meeting in Hex. The connection status appears below the switch. If Hex is closed or busy, or its CLI is unavailable, Scribe retries automatically. Once connected, new, completed meetings appear in Scribe’s library. Turning import off keeps saved meetings. Turning it on again starts a new import period; meetings started while it was off are skipped.
+Turn on **Settings ▸ Connections ▸ Import meetings from Hex** before starting a meeting in Hex. The connection status appears below the switch. If Hex is closed or busy, or its CLI is unavailable, Scribe retries automatically. Once connected, new, completed meetings appear in Scribe’s library. Turning import off keeps saved meetings. Turning it on again starts a new import period; meetings started while it was off are skipped.
 
 Hex handles all recording and transcription. Scribe needs no microphone or system audio access. Importing or opening a meeting does not generate a title or summary. Scribe sends meeting text to the selected AI provider when you ask a question, request a summary or generate ticket drafts. Older saved meetings remain accessible with import turned off.
 
@@ -64,11 +64,11 @@ Check **Possibly misheard** in the summary, or ask for a correction in chat. Rev
 
 ## Google Calendar
 
-Choose **Settings ▸ Google Calendar** to connect Google accounts. Select the calendars to show for each account. **Upcoming** shows timed events for the next seven days, including meetings in progress. All-day events, cancelled events, and events you declined are not shown. Times use your Mac's time zone. The page refreshes when opened and once per minute while open. Use **Refresh** to check again.
+Choose **Settings ▸ Connections ▸ Google Calendar** to connect Google accounts. Select the calendars to show for each account. **Upcoming** shows timed events for the next seven days, including meetings in progress. All-day events, cancelled events, and events you declined are not shown. Times use your Mac's time zone. The page refreshes when opened and once per minute while open. Use **Refresh** to check again.
 
 ### Open a transcript from a calendar event
 
-1. Enable **Settings ▸ Hex ▸ Import meetings from Hex** before you start the meeting in Hex. Wait for the completed meeting to appear in the Scribe library.
+1. Enable **Settings ▸ Connections ▸ Import meetings from Hex** before you start the meeting in Hex. Wait for the completed meeting to appear in the Scribe library.
 2. Choose **Upcoming ▸ Recent** for events that ended in the past seven days. If the scheduled event is still in progress, use **Upcoming**.
 3. Choose **Link transcript…** beside the event. Search by the saved meeting title, check the date and time, select the meeting, and choose **Link and open**.
 
@@ -90,7 +90,7 @@ Scribe stores refresh tokens and the client secret in Keychain. It stores accoun
 
 ## Create Linear tickets
 
-1. In **Settings ▸ Linear**, enter a personal API key with permission to read teams and projects and create issues. Choose **Save**.
+1. In **Settings ▸ Connections ▸ Linear**, enter a personal API key with permission to read teams and projects and create issues. Choose **Save**.
 2. Open a meeting summary and select **Create Linear tickets**. Check the workspace name. To switch workspaces, replace the key in Settings.
 3. Select one bullet per ticket. Choose **Generate drafts** to send the meeting title, selected bullets and transcript to your AI provider.
 4. Select a team and an optional project for the batch. Edit the drafts and check the quotes and speaker names. Remove anything the team should not see.
@@ -110,7 +110,9 @@ Exact `YYYY-MM-DD` dates become due dates. Other wording, such as "Friday" or "n
 
 ## Organize related meetings
 
-Click **Organize** next to Search meetings. **Auto-organize unfiled meetings** checks the whole library, even when a filter is active. It moves clear title matches into existing folders and creates folders for recurring names supported by title patterns or summaries. It recognizes names with different spacing, such as “North Star” and “NorthStar”. It leaves conflicting matches for review.
+To file one meeting or edit its tags, open the meeting and click the folder icon in the toolbar.
+
+To organize several meetings, click **Organize** above the search field. **Auto-organize unfiled meetings** checks the whole library, even when a filter is active. It moves clear title matches into existing folders and creates folders for recurring names supported by title patterns or summaries. It recognizes names with different spacing, such as "North Star" and "NorthStar". It leaves conflicting matches for review.
 
 To choose meetings yourself, review suggested groups based on titles, notes, summaries, and final transcripts. Clear any meetings you want to exclude, and edit the folder name. Click **Create & file** to move the selected meetings. Closing the window leaves the remaining suggestions unchanged.
 

@@ -78,6 +78,21 @@ import Testing
         #expect(entries.first { $0.id == second.id }?.folderID == manual.id)
     }
 
+    @Test func previewsKeepMeetingsWithoutReadableSummariesInDateOrder() async throws {
+        let older = try await meeting("No summary", at: 1)
+        let summarized = try await meeting("Planning", at: 2)
+        let malformed = try await meeting("Old import", at: 3)
+        let overview = String(repeating: "é", count: 160)
+        try await db.summaries.save(MeetingSummary(meetingID: summarized.id, templateID: "general", overview: overview + " more"))
+        try await db.writer.write { db in
+            try db.execute(sql: "INSERT INTO summary (meetingID, payload, createdAt) VALUES (?, ?, ?)",
+                           arguments: [malformed.id, "not-json", Date.now])
+        }
+        let entries = try await db.library.entries()
+        #expect(entries.map(\.id) == [malformed.id, summarized.id, older.id])
+        #expect(entries.map(\.summaryPreview) == [nil, overview, nil])
+    }
+
     @Test func librarySearchMatchesLiteralTextAcrossSavedFields() async throws {
         let first = try await meeting("CAFÉ review")
         let second = try await meeting("Planning")

@@ -6,7 +6,9 @@ import SwiftUI
 struct MeetingView: View {
     @Bindable var vm: MeetingViewModel
     let app: AppModel
-    @State private var showPanel = true
+    @Binding var showPanel: Bool
+    @State private var showNotes = false
+    @State private var organizing = false
     @State private var newTodo: TodoItem?
 
     var body: some View {
@@ -33,7 +35,7 @@ struct MeetingView: View {
                 if showPanel {
                     Rectangle().fill(Theme.border).frame(width: 1)
                     SidePanel(vm: vm)
-                        .frame(width: 340)
+                        .frame(width: 298)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
@@ -41,7 +43,10 @@ struct MeetingView: View {
         .motion(value: showPanel)
         .motion(Motion.quick, value: vm.warnings)
         .onChange(of: vm.focusedNote?.id) {
-            if vm.focusedNote != nil { vm.showSummary = false }
+            if vm.focusedNote != nil {
+                showNotes = false
+                vm.showSummary = false
+            }
         }
         .onChange(of: vm.showSummary) {
             if vm.showSummary { vm.focusedNote = nil }
@@ -52,23 +57,29 @@ struct MeetingView: View {
     private var hasSummary: Bool { vm.summary != nil || vm.isRegenerating }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
+            actions
+            Divider()
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     TextField("Title", text: $vm.titleDraft)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(Theme.pageTitle)
                         .accessibilityIdentifier("meeting.title")
                         .onSubmit { saveTitle() }
-                    Button(vm.isSavingTitle ? "Saving…" : "Save") { saveTitle() }
-                        .buttonStyle(QuietButtonStyle())
-                        .disabled(!vm.canSaveTitle)
-                        .accessibilityIdentifier("meeting.title.save")
+                    if vm.canSaveTitle || vm.isSavingTitle {
+                        Button(vm.isSavingTitle ? "Saving…" : "Save") { saveTitle() }
+                            .disabled(!vm.canSaveTitle)
+                            .accessibilityIdentifier("meeting.title.save")
+                    }
                 }
                 HStack(spacing: 10) {
                     Text(vm.meeting.startedAt.formatted(date: .abbreviated, time: .shortened))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.secondary)
+                    if let end = vm.meeting.endedAt {
+                        Text("·")
+                        Text(end.timeIntervalSince(vm.meeting.startedAt).clockString)
+                    }
+                    Spacer(minLength: 0)
                     Menu {
                         Picker("Template", selection: Binding(get: { vm.meeting.templateID }, set: { vm.setTemplate($0) })) {
                             ForEach(SummaryTemplates.all) { Text($0.name).tag($0.id) }
@@ -82,29 +93,39 @@ struct MeetingView: View {
                     .font(.system(size: 12))
                     .tint(Theme.secondary)
                     .accessibilityIdentifier("meeting.template")
-                    Rectangle().fill(Theme.border).frame(width: 1, height: 12)
-                    OrganizeBar(meetingID: vm.id, library: app.library)
+                }
+                .font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                if organizing {
+                    ScrollView(.horizontal) {
+                        OrganizeBar(meetingID: vm.id, library: app.library)
+                            .padding(.vertical, 4)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 16)
-            actions
+            .padding(.horizontal, 28)
+            .padding(.top, 18)
+            .padding(.bottom, 12)
         }
-        .padding(.horizontal, 28)
-        .padding(.top, 6)
-        .padding(.bottom, 14)
     }
 
     private var actions: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 16) {
             Button(vm.summary == nil ? "Summarize" : "Regenerate", systemImage: "sparkles") {
-                Task { await vm.regenerateSummary(); await app.todos.reload() }
+                showNotes = false
+                vm.showSummary = true
+                Task { await vm.regenerateSummary(); await app.refreshRecent() }
             }
-            .buttonStyle(QuietButtonStyle())
             .disabled(!vm.canSummarize)
             .accessibilityIdentifier("meeting.summarize")
+            Spacer()
+            Button("Folder and tags", systemImage: "folder") { organizing.toggle() }
+                .labelStyle(.iconOnly)
+                .help("Change folder and tags")
+                .accessibilityIdentifier("meeting.organize")
+                .foregroundStyle(organizing ? Theme.highlight : Theme.secondary)
             Button("Delete", systemImage: "trash") { app.deleteMeeting(vm.meeting) }
                 .labelStyle(.iconOnly)
-                .buttonStyle(QuietButtonStyle())
                 .disabled(vm.isRegenerating)
                 .help("Delete this meeting")
                 .accessibilityIdentifier("meeting.delete")
@@ -113,15 +134,19 @@ struct MeetingView: View {
                 newTodo = TodoItem(title: "", owner: "Me", meetingID: vm.meeting.id, meetingTitle: vm.meeting.title)
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(QuietButtonStyle())
             .help("Add a todo linked to this meeting")
             .accessibilityIdentifier("meeting.addTodo")
-            Button(showPanel ? "Hide Notes and Questions" : "Show Notes and Questions", systemImage: "sidebar.right") { showPanel.toggle() }
+            Button(showPanel ? "Hide Notes and Questions" : "Show Notes and Questions", systemImage: "sidebar.right") {
+                showNotes = false
+                showPanel.toggle()
+            }
                 .labelStyle(.iconOnly)
-                .buttonStyle(QuietButtonStyle())
                 .help(showPanel ? "Hide notes and questions" : "Show notes and questions")
                 .accessibilityIdentifier("meeting.panel")
         }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 9)
     }
 
     private func saveTitle() {
@@ -148,16 +173,38 @@ struct MeetingView: View {
         .background(Theme.flag.opacity(0.1))
     }
 
+    private enum Pane { case summary, transcript, notes }
+
+    private var pane: Pane {
+        if showNotes { return .notes }
+        return hasSummary && vm.showSummary ? .summary : .transcript
+    }
+
+    private func select(_ pane: Pane) {
+        showNotes = pane == .notes
+        vm.showSummary = pane == .summary
+        if showNotes { vm.focusedNote = nil }
+    }
+
     private var centerColumn: some View {
-        VStack(spacing: 0) {
-            if hasSummary {
-                PillTabs(selection: $vm.showSummary, options: [(true, "Summary"), (false, "Transcript")])
-                    .accessibilityIdentifier("meeting.pane")
-                    .padding(.top, 14)
-                    .transition(.rise)
+        VStack(alignment: .leading, spacing: 0) {
+            if hasSummary || !showPanel {
+                Picker("Meeting view", selection: Binding(get: { pane }, set: select)) {
+                    if hasSummary { Text("Summary").tag(Pane.summary) }
+                    Text("Transcript").tag(Pane.transcript)
+                    if !showPanel { Text("Notes").tag(Pane.notes) }
+                }
+                .pickerStyle(.segmented).labelsHidden()
+                .frame(width: hasSummary && !showPanel ? 264 : 184)
+                .accessibilityIdentifier("meeting.pane")
+                .padding(.horizontal, 28)
+                .padding(.vertical, 10)
             }
             ZStack {
-                if hasSummary && vm.showSummary {
+                switch pane {
+                case .notes:
+                    NotesList(vm: vm).padding(.horizontal, 8)
+                case .summary:
                     SummaryView(
                         app: app, meeting: vm.meeting, transcript: vm.transcript,
                         summary: vm.summary, isLoading: vm.isRegenerating,
@@ -165,20 +212,21 @@ struct MeetingView: View {
                         dismiss: { term in Task { await vm.dismiss(term) } }
                     )
                     .transition(.rise)
-                } else {
+                case .transcript:
                     TranscriptView(vm: vm).transition(.rise)
                 }
             }
             .frame(maxHeight: .infinity)
             // The transcript scrolls under the composer and fades out behind it.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                NoteComposer(vm: vm)
-                    .frame(maxWidth: 720)
-                    .padding(.horizontal, 28)
-                    .padding(.top, 24)
-                    .padding(.bottom, 18)
-                    .background(LinearGradient(colors: [Theme.background.opacity(0), Theme.background], startPoint: .top, endPoint: .init(x: 0.5, y: 0.35)))
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                if pane != .summary {
+                    NoteComposer(vm: vm)
+                        .frame(maxWidth: 720)
+                        .padding(.horizontal, 28)
+                        .padding(.vertical, 12)
+                        .background(LinearGradient(colors: [Theme.background.opacity(0), Theme.background], startPoint: .top, endPoint: .init(x: 0.5, y: 0.35)))
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
         }
         .frame(maxWidth: .infinity)

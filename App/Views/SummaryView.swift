@@ -22,9 +22,9 @@ struct SummaryView: View {
         ScrollView {
             ZStack(alignment: .top) {
                 if let summary, !isLoading {
-                    VStack(alignment: .leading, spacing: 26) {
+                    VStack(alignment: .leading, spacing: 20) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("Overview").font(.system(size: 18, weight: .semibold))
+                            Text("Overview").font(Theme.sectionTitle)
                             Spacer()
                             Button(copied ? "Copied" : "Copy Markdown", systemImage: copied ? "checkmark" : "doc.on.doc") {
                                 NSPasteboard.general.clearContents()
@@ -35,14 +35,16 @@ struct SummaryView: View {
                                     copied = false
                                 }
                             }
-                            .buttonStyle(QuietButtonStyle())
+                            .buttonStyle(.borderless)
+                            .labelStyle(.iconOnly)
+                            .help(copied ? "Copied" : "Copy Markdown")
                             .contentTransition(.symbolEffect(.replace))
                             .motion(Motion.quick, value: copied)
                         }
                         .rise(isShown: revealed)
                         Text(summary.overview)
-                            .font(.system(size: 15))
-                            .lineSpacing(5)
+                            .font(.system(size: 13))
+                            .lineSpacing(3)
                             .accessibilityIdentifier("summary.overview")
                             .padding(.top, -12)
                         .rise(isShown: revealed, delay: 0.05)
@@ -51,7 +53,7 @@ struct SummaryView: View {
                                 showTickets = true
                             }
                             .accessibilityIdentifier("linear.open")
-                            .buttonStyle(QuietButtonStyle())
+                            .buttonStyle(.borderless)
                             ForEach(links, id: \.url) { issue in
                                 Link(issue.identifier, destination: issue.url)
                             }
@@ -105,7 +107,7 @@ struct SummaryView: View {
             }
             .frame(maxWidth: 720)
             .padding(.horizontal, 28)
-            .padding(.vertical, 24)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .motion(value: isLoading || summary == nil)
         }
@@ -140,14 +142,14 @@ private struct Section: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Label {
-                    Text(title).font(.system(size: 15, weight: .semibold))
+                    Text(title).font(Theme.sectionTitle)
                 } icon: {
                     Image(systemName: icon).foregroundStyle(tint)
                 }
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("•").foregroundStyle(Theme.tertiary)
-                        Text(item).font(.system(size: 14)).lineSpacing(4)
+                        Text("•").foregroundStyle(Theme.highlight)
+                        Text(item).font(.system(size: 13)).lineSpacing(3)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

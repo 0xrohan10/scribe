@@ -1,10 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Gray backgrounds, contrasting primary actions, and indigo highlights with light and dark variants.
+/// Window surfaces and blue selection colors for both appearances.
 enum Theme {
     static let background = Color(light: 0xFFFFFF, dark: 0x212121)
-    static let sidebar = Color(light: 0xF8F8F7, dark: 0x181818)
+    static let sidebar = Color(light: 0xE9EEF5, dark: 0x20242B)
+    static let list = Color(light: 0xFAFAFB, dark: 0x1C1D20)
+    static let selection = Color(light: 0x086BD8, dark: 0x155DB7)
     static let surface = Color(light: 0xFFFFFF, dark: 0x2F2F2F)
     /// Background for the user's transcript lines and questions.
     static let bubble = Color(light: 0xF2F2F1, dark: 0x303030)
@@ -18,14 +20,13 @@ enum Theme {
     /// Text and icons drawn on `accent`.
     static let onAccent = Color(light: 0xFFFFFF, dark: 0x0D0D0D)
     /// Timestamps, the focused note's moment, selection.
-    static let highlight = Color(light: 0x5B5BD6, dark: 0x9091F2)
+    static let highlight = Color(light: 0x0667CA, dark: 0x69B4FF)
     static let recording = Color(light: 0xE5484D, dark: 0xF2555A)
     static let flag = Color(light: 0xD4A017, dark: 0xE8B83A)
 
-    /// Serif font for page titles. Other text uses the system sans-serif font.
-    static func serif(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .serif)
-    }
+    static let pageTitle = Font.system(size: 23, weight: .bold)
+    static let sectionTitle = Font.system(size: 15, weight: .semibold)
+    static let listTitle = Font.system(size: 19, weight: .bold)
 }
 
 /// Spring animations under 300 ms without overshoot.

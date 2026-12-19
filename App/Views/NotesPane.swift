@@ -64,7 +64,7 @@ struct NoteComposer: View {
             VStack(alignment: .leading, spacing: 8) {
                 TextField("Write a note… start with ! to flag it", text: Binding(get: { vm.draft.text }, set: { vm.updateDraft($0) }), axis: .vertical)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 14))
+                    .font(.system(size: 13))
                     .lineLimit(1...5)
                     .focused($focused)
                     .onSubmit { Task { await vm.commitDraft() } }
