@@ -32,7 +32,7 @@ struct LibraryQuestionsView: View {
                                     .font(.system(size: 17, weight: .medium))
                                 Text(app.library.entries.isEmpty
                                      ? "Your saved meeting text will be available here. Audio is not needed."
-                                     : "Try \"What did we decide about billing?\" or \"Who owns the migration?\"")
+                                     : "Try \"How did the launch date change across meetings?\" or \"Who owns the migration?\"")
                                     .font(.system(size: 14)).foregroundStyle(Theme.secondary)
                             }
                             .padding(.top, 40)
@@ -75,7 +75,7 @@ struct LibraryQuestionsView: View {
             }
             .padding(.top, 12)
             HStack {
-                Text("Matching saved text is sent to your AI provider. No web search.")
+                Text("Excerpts from matching and related meetings are sent to your AI provider. No web search.")
                     .font(.system(size: 11)).foregroundStyle(Theme.secondary)
                 Spacer()
                 Button("AI Settings") { app.showSettings() }.buttonStyle(.borderless).font(.system(size: 11))

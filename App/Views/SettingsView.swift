@@ -1,7 +1,4 @@
-import AVFAudio
-import Capture
 import Core
-import Detection
 import Intelligence
 import Settings
 import SwiftUI
@@ -16,9 +13,20 @@ struct SettingsView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 4)
             Form {
-                ProviderSection(
-                    title: "Transcription", registry: Providers.transcription,
-                    selection: $model.settings.transcriptionProviderID, allowsNone: false, model: model)
+                Section("Hex") {
+                    Toggle("Import meetings from Hex", isOn: Binding(
+                        get: { model.settings.hexImportEnabledSince != nil },
+                        set: { model.settings.setHexImportEnabled($0) }))
+                    if model.settings.hexImportEnabledSince != nil {
+                        switch model.hexConnectionStatus {
+                        case .connecting: Text("Connecting to Hex…")
+                        case .connected: Text("Connected to Hex. Listening for completed meetings.")
+                        case .retrying: Text("Hex connection unavailable. Scribe will retry automatically. Check that Hex is running from /Applications and its local API is on.")
+                        }
+                    }
+                    Text("Import completed meetings that start in Hex after you turn this on. Turning it off keeps the meetings already in your library.")
+                        .font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                }
                 ProviderSection(
                     title: "AI (Q&A and summaries)", registry: Providers.llm,
                     selection: Binding($model.settings.llmProviderID), allowsNone: false, model: model,
@@ -33,22 +41,8 @@ struct SettingsView: View {
                         title: "Only search when needed", registry: Providers.searchGate,
                         selection: $model.settings.searchGateProviderID, allowsNone: true, model: model)
                 }
-                Section("Recording") {
-                    Picker("System audio", selection: $model.settings.systemAudioMode) {
-                        Text("All apps").tag(SystemAudioMode.allApps)
-                        Text("Meeting app only").tag(SystemAudioMode.meetingApp)
-                    }
-                    Toggle("Ask to record when a meeting starts", isOn: $model.settings.promptWhenMeetingDetected)
-                    Toggle("Summarize when the meeting ends", isOn: $model.settings.summarizeWhenMeetingEnds)
-                    Picker("Default summary template", selection: $model.settings.defaultTemplateID) {
-                        ForEach(SummaryTemplates.all) { Text($0.name).tag($0.id) }
-                    }
-                    Text("Scribe transcribes audio live without saving it. It saves transcripts, notes, and summaries.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.secondary)
-                }
                 VocabularySection(vocabulary: $model.settings.vocabulary)
                 CalendarSettingsSection(model: model.calendars)
-                PermissionsSection()
                 AboutSection()
             }
             .formStyle(.grouped)
@@ -131,97 +125,13 @@ private struct ProviderFields: View {
             let stored = Binding(
                 get: { model.settings.models[descriptor.id] ?? "" },
                 set: { model.settings.models[descriptor.id] = $0.isEmpty ? nil : $0 })
-            if let models = Providers.transcriptionModels[descriptor.id] {
-                ModelPicker(defaultModel: defaultModel, stored: stored) { models }
-            } else if let listModels {
+            if let listModels {
                 ModelPicker(defaultModel: defaultModel, stored: stored) { try await listModels(descriptor) }
                     // Reload models after saving the API key or endpoint.
                     .id("\(apiKey)|\(model.settings.baseURLs[descriptor.id]?.absoluteString ?? "")")
             } else {
                 CommitField(label: "Model", prompt: defaultModel, stored: stored.wrappedValue) { stored.wrappedValue = $0 }
             }
-            if descriptor.id == model.settings.transcriptionProviderID,
-               ["cohere-transcribe", "whisperkit"].contains(descriptor.id) {
-                LocalModelControls(model: model)
-            }
-        }
-    }
-}
-
-private struct LocalModelControls: View {
-    let model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title).accessibilityIdentifier("model.status")
-                Spacer()
-                if let status = model.localModelStatus, !isDownloading {
-                    Text(ByteCountFormatter.string(fromByteCount: status.cachedBytes, countStyle: .file) + " cached")
-                        .foregroundStyle(Theme.secondary)
-                        .accessibilityIdentifier("model.size")
-                }
-            }
-            if let status = model.localModelStatus, case .downloading(let fraction) = status.phase {
-                if let fraction {
-                    ProgressView(value: fraction, total: 1)
-                    Text(fraction, format: .percent.precision(.fractionLength(0))).foregroundStyle(Theme.secondary)
-                } else {
-                    ProgressView().controlSize(.small)
-                }
-            }
-            if let status = model.localModelStatus, case .failed(let message) = status.phase {
-                Text(message).font(.system(size: 12)).foregroundStyle(Theme.recording).textSelection(.enabled)
-            } else if model.localModelStatus == nil, case .failed(let message) = model.transcriberStatus {
-                Text(message).font(.system(size: 12)).foregroundStyle(Theme.recording)
-            }
-            HStack {
-                if model.localModelStatus?.phase != .ready {
-                    Button(actionTitle) { model.retryModel() }
-                        .disabled(model.transcriberStatus == .preparing || model.isCapturing || model.isDeletingModel)
-                        .accessibilityIdentifier("model.download")
-                }
-                Button("Delete Model…", role: .destructive) { Task { await model.deleteModel() } }
-                    .disabled(!model.canDeleteModel)
-                    .accessibilityIdentifier("model.delete")
-            }
-            Text("Downloads stay on this Mac. Percentages show provider download progress; cached size shows files on disk.")
-                .font(.system(size: 12)).foregroundStyle(Theme.secondary)
-        }
-        .padding(.vertical, 4)
-    }
-
-    private var title: String {
-        guard let status = model.localModelStatus else {
-            if case .failed = model.transcriberStatus { return "Failed" }
-            return "Checking model…"
-        }
-        switch status.phase {
-        case .notDownloaded: return "Not downloaded"
-        case .downloaded: return "Cached, not loaded"
-        case .downloading: return "Downloading…"
-        case .loading: return "Loading model…"
-        case .ready: return "Ready"
-        case .deleting: return "Deleting…"
-        case .failed: return "Failed"
-        }
-    }
-
-    private var isDownloading: Bool {
-        if case .downloading = model.localModelStatus?.phase { return true }
-        return false
-    }
-
-    private var actionTitle: String {
-        if case .failed = model.transcriberStatus { return "Retry" }
-        return switch model.localModelStatus?.phase {
-        case .ready: "Ready"
-        case .failed: "Retry"
-        case .downloaded: "Load Model"
-        case .downloading: "Downloading…"
-        case .loading: "Loading…"
-        case .deleting: "Deleting…"
-        default: "Download Model"
         }
     }
 }
@@ -341,7 +251,7 @@ private struct CommitField: View {
     }
 }
 
-/// Custom spellings and transcript replacements. Changes apply to the next meeting.
+/// Custom spellings and transcript corrections.
 private struct VocabularySection: View {
     @Binding var vocabulary: Vocabulary
     @State private var term = ""
@@ -368,7 +278,7 @@ private struct VocabularySection: View {
                 HStack {
                     Text(entry.term)
                     if let heardAs = entry.heardAs {
-                        Text("replaces \"\(heardAs)\"").foregroundStyle(.secondary)
+                        Text("also written as \"\(heardAs)\"").foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("Remove", systemImage: "minus.circle") { vocabulary.entries.removeAll { $0.id == entry.id } }
@@ -379,7 +289,7 @@ private struct VocabularySection: View {
         } header: {
             Text("Vocabulary")
         } footer: {
-            Text("Add names and terms to guide transcription and AI spelling. For automatic replacements, also enter the text to replace. Changes apply to the next meeting.")
+            Text("Add names and terms to guide AI spelling. Saving an alternate spelling leaves transcripts unchanged.")
         }
     }
 
@@ -392,51 +302,6 @@ private struct VocabularySection: View {
         } catch {
             self.error = error.localizedDescription
         }
-    }
-}
-
-private struct PermissionsSection: View {
-    @State private var accessibility = Accessibility.isTrusted
-    @State private var mic = AVAudioApplication.shared.recordPermission
-    @State private var systemAudio = SystemAudioPermission.status
-
-    var body: some View {
-        Section {
-            LabeledContent("Microphone") {
-                switch mic {
-                case .granted: Text("Allowed").foregroundStyle(.green)
-                case .denied: Button("Open Settings") { open("Privacy_Microphone") }
-                default: Button("Allow") { Task { _ = await AVAudioApplication.requestRecordPermission(); mic = AVAudioApplication.shared.recordPermission } }
-                }
-            }
-            LabeledContent("System audio") {
-                switch systemAudio {
-                case .granted: Text("Allowed").foregroundStyle(.green)
-                case .denied: Button("Open Settings") { open("Privacy_AudioCapture") }
-                case .unknown: Button("Allow") { Task { _ = await SystemAudioPermission.request(); systemAudio = SystemAudioPermission.status } }
-                }
-            }
-            LabeledContent("Accessibility (Teams & Meet detection)") {
-                if accessibility {
-                    Text("Allowed").foregroundStyle(.green)
-                } else {
-                    Button("Allow") { accessibility = Accessibility.requestTrust() }
-                }
-            }
-        } header: {
-            Text("Permissions")
-        } footer: {
-            Text("Without system audio, transcripts only include your side of the meeting.")
-        }
-        .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in
-            accessibility = Accessibility.isTrusted
-            mic = AVAudioApplication.shared.recordPermission
-            systemAudio = SystemAudioPermission.status
-        }
-    }
-
-    private func open(_ pane: String) {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!)
     }
 }
 

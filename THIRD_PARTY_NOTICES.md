@@ -2,8 +2,8 @@
 
 ## Hex
 
-`Packages/ScribeKit/Sources/Session/EchoEnvelope.swift` and its signal test fixtures
-are adapted from Hex's `src/meeting_echo.rs` at commit
+Earlier Scribe releases included echo filtering and signal test fixtures
+adapted from Hex's `src/meeting_echo.rs` at commit
 `d9faf438f603820aad606885149d7c64eedd319d`:
 https://github.com/anomalyco/hex
 

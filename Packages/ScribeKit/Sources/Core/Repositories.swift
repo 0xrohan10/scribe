@@ -5,7 +5,6 @@ public protocol MeetingRepository: Sendable {
     /// Changes only the title of an existing meeting.
     func rename(id: UUID, to title: String) async throws
     func setTemplate(id: UUID, to templateID: String) async throws
-    func finish(id: UUID, at endedAt: Date) async throws
     func meeting(id: UUID) async throws -> Meeting?
     func recent(limit: Int) async throws -> [Meeting]
     func delete(id: UUID) async throws
@@ -25,12 +24,6 @@ public protocol NoteRepository: Sendable {
 public protocol SummaryRepository: Sendable {
     func save(_ summary: MeetingSummary) async throws
     func summary(meetingID: UUID) async throws -> MeetingSummary?
-}
-
-/// Where per-meeting recordings live (`<root>/<meetingID>/mic.m4a`, `system.m4a`).
-public protocol AudioFileStore: Sendable {
-    func recordingURL(meetingID: UUID, source: AudioChunk.Source) throws -> URL
-    func deleteRecordings(meetingID: UUID) throws
 }
 
 public protocol SecretStore: Sendable {

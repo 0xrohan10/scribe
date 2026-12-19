@@ -2,16 +2,12 @@
 import AppKit
 import Core
 import Intelligence
-import Notes
 import Persistence
-import Session
 import Settings
 import SwiftUI
-import Transcription
 
 /// `Scribe --screenshots <dir>` renders the main screens with demo data to PNGs, then quits.
-/// Meetings run through the real session, notes and Q&A code with fake audio, transcription and LLM,
-/// so no permissions, network or API keys are needed.
+/// Uses saved synthetic transcripts and an offline LLM.
 @MainActor
 enum ScreenshotMode {
     static let directory: URL? = {
@@ -25,7 +21,6 @@ enum ScreenshotMode {
 
     static func makeModel() -> AppModel {
         var settings = AppSettings()
-        settings.transcriptionProviderID = "speech-analyzer"
         settings.webSearchProviderID = "parallel"
         settings.searchGateProviderID = "jev"
         return AppModel(preview: settings, secrets: DemoSecrets(), database: database)
@@ -37,12 +32,12 @@ enum ScreenshotMode {
             let db = database
             let window = CGSize(width: 1280, height: 800)
 
-            let live = try await liveMeeting(db)
+            let roadmap = try await roadmapMeeting(db)
             let finished = try await finishedMeeting(db, withSummary: true)
             await finished.ask("What does Acme Billing charge for usage-based plans?")
             let review = try await finishedMeeting(db, withSummary: false)
             review.focusedNote = review.notes.first { $0.flagged }
-            try await organize(db, live: live.id, vendorCalls: [finished.id, review.id])
+            try await organize(db, roadmap: roadmap.id, vendorCalls: [finished.id, review.id])
             await model.library.reload()
             model.libraryQuestions.ask("What did we decide about billing?") {
                 MeetingLibraryQA(llm: DemoLibraryLLM(), search: db.meetingSearch)
@@ -53,7 +48,7 @@ enum ScreenshotMode {
             await model.todos.reload()
 
             let shots: [(String, MeetingViewModel?, Route)] = [
-                ("1-live-meeting", live, .meeting), ("2-summary", finished, .meeting), ("3-note-highlight", review, .meeting),
+                ("1-saved-meeting", roadmap, .meeting), ("2-summary", finished, .meeting), ("3-note-highlight", review, .meeting),
                 ("4-settings", nil, .settings), ("5-library", nil, .library),
                 ("6-ask-meetings", nil, .libraryQuestions),
                 ("7-todos", nil, .todos),
@@ -74,18 +69,11 @@ enum ScreenshotMode {
 
     // MARK: Demo meetings
 
-    private static func liveMeeting(_ db: ScribeDatabase) async throws -> MeetingViewModel {
-        let meeting = Meeting(title: "Q4 roadmap review", app: .zoom)
-        let env = SessionEnvironment(
-            makeSources: { _ in [DemoAudioSource(.system, from: 0, seconds: 33), DemoAudioSource(.mic, from: 3, seconds: 27)] },
-            transcriber: FakeTranscriptionProvider(segmentDuration: 6), summarizer: nil,
-            meetings: db.meetings, transcripts: db.transcripts, notes: db.notes, summaries: db.summaries)
-        // Back-date the clock so the timer and note stamps read as mid-meeting.
-        let session = MeetingSession(meeting: meeting, scope: .allApps, environment: env, clock: SessionClock(originHostTime: hostTime(secondsAgo: 34)))
-        let vm = MeetingViewModel(
-            meeting: meeting, session: session, notes: NotesController(meetingID: meeting.id, clock: session.clock, repository: db.notes),
-            qa: QAEngine(llm: DemoLLM()), summarizer: nil, summaries: db.summaries)
-        await vm.start()
+    private static func roadmapMeeting(_ db: ScribeDatabase) async throws -> MeetingViewModel {
+        let meeting = try await UITestingMode.seedRoadmapMeeting(in: db)
+        let vm = try await MeetingViewModel.review(
+            meeting, transcripts: db.transcripts, noteRepository: db.notes, summaries: db.summaries,
+            qa: QAEngine(llm: DemoLLM()), summarizer: nil, meetings: db.meetings)
         vm.updateDraft("! Billing migration is the main Q4 risk")
         await vm.commitDraft()
         vm.updateDraft("Ask legal about the DPA timeline")
@@ -131,11 +119,11 @@ enum ScreenshotMode {
         }
         return try await MeetingViewModel.review(
             meeting, transcripts: db.transcripts, noteRepository: db.notes, summaries: db.summaries,
-            qa: QAEngine(llm: DemoLLM()), summarizer: nil)
+            qa: QAEngine(llm: DemoLLM()), summarizer: nil, meetings: db.meetings)
     }
 
     /// Folders, tags and a few older meetings so the library has something to show.
-    private static func organize(_ db: ScribeDatabase, live: UUID, vendorCalls: [UUID]) async throws {
+    private static func organize(_ db: ScribeDatabase, roadmap: UUID, vendorCalls: [UUID]) async throws {
         let vendors = try await db.library.createFolder(named: "Vendors")
         let product = try await db.library.createFolder(named: "Product")
         let oneOnOnes = try await db.library.createFolder(named: "1:1s")
@@ -143,8 +131,8 @@ enum ScreenshotMode {
             try await db.library.move(meetingID: id, toFolder: vendors.id)
             try await db.library.setTags(["acme", "billing"], meetingID: id)
         }
-        try await db.library.move(meetingID: live, toFolder: product.id)
-        try await db.library.setTags(["roadmap", "q4"], meetingID: live)
+        try await db.library.move(meetingID: roadmap, toFolder: product.id)
+        try await db.library.setTags(["roadmap", "q4"], meetingID: roadmap)
         let older: [(String, MeetingApp, Double, UUID?, [String])] = [
             ("Weekly sync with Priya", .teams, 2, oneOnOnes.id, ["career"]),
             ("Design review: onboarding", .zoom, 3, product.id, ["design", "q4"]),
@@ -186,41 +174,11 @@ enum ScreenshotMode {
         window.close()
     }
 
-    private static func hostTime(secondsAgo: Double) -> UInt64 {
-        var info = mach_timebase_info_data_t()
-        mach_timebase_info(&info)
-        return mach_absolute_time() - UInt64(secondsAgo * 1e9 * Double(info.denom) / Double(info.numer))
-    }
 }
 
 private struct DemoSecrets: SecretStore {
     func secret(for key: String) -> String? { "demo-key" }
     func setSecret(_ value: String?, for key: String) throws {}
-}
-
-/// Emits `seconds` of silence starting at `from` on the session clock, then waits for `stop()`.
-private actor DemoAudioSource: AudioSource {
-    nonisolated let source: AudioChunk.Source
-    let from: Double
-    let seconds: Double
-    private var continuation: AsyncStream<AudioChunk>.Continuation?
-
-    init(_ source: AudioChunk.Source, from: Double, seconds: Double) {
-        self.source = source
-        self.from = from
-        self.seconds = seconds
-    }
-
-    func start(clock: SessionClock, recordingTo url: URL?) -> AsyncStream<AudioChunk> {
-        let (stream, continuation) = AsyncStream.makeStream(of: AudioChunk.self)
-        for i in 0..<Int(seconds * 2) {
-            continuation.yield(AudioChunk(source: source, pcm: .init(repeating: 0, count: 8000), sampleRate: 16_000, timestamp: from + Double(i) / 2))
-        }
-        self.continuation = continuation
-        return stream
-    }
-
-    func stop() { continuation?.finish() }
 }
 
 /// Quotes the real retrieved demo text so library screenshots exercise the retrieval path offline.

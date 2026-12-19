@@ -40,7 +40,7 @@ import Testing
         #expect(try await db.summaries.summary(meetingID: meeting.id) == nil)
     }
 
-    /// `MeetingSession` re-saves the meeting (end time, title, template) after segments exist. An
+    /// Meeting metadata can change after segments exist. An
     /// INSERT OR REPLACE save would delete the row and cascade the deletion to its transcript and notes.
     @Test func resavingMeetingKeepsChildren() async throws {
         var meeting = Meeting(title: "m")

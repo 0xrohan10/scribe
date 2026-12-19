@@ -7,7 +7,7 @@ import Persistence
 struct UIDemo: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "demo",
-        abstract: "Record, take notes, ask, stop, summarize and file a meeting through the real UI, checking each step.",
+        abstract: "Review a synthetic saved meeting, take notes, ask questions, summarize and file it through the app UI.",
         discussion: "Launches a fresh Scribe under test, prints ✓ per step and exits non-zero at the first failure. Takes about 30 s.")
 
     @Option(help: "The Debug app bundle.")
@@ -36,18 +36,20 @@ struct UIDemo: AsyncParsableCommand {
 
         try await step("launch with fakes") {}
 
-        try await step("start recording from the menu bar") {
-            try await app.menu("Start Recording")
-            _ = try await waitFor("meeting.state", containing: "Recording")
-        }
-
-        try await step("live transcript shows a final segment") {
-            _ = try await waitFor("transcript.segment", containing: "Thanks everyone for joining", timeout: 8)
+        try await step("open the saved fixture meeting") {
+            try await app.menu("Open Scribe")
+            try await app.wait("the meeting in Recents") { app.all("sidebar.recent").first }.perform(kAXPressAction)
+            _ = try await waitFor("transcript.segment", containing: "Thanks everyone for joining")
         }
 
         try await step("add a flagged note") {
-            try await app.type("! billing is the main risk", into: try app.find("notes.draft"))
-            try app.press("notes.add")
+            let draft = "! billing is the main risk"
+            try await app.type(draft, into: try app.find("notes.draft"))
+            let add: Element = try await app.wait("the complete note draft and enabled Add Note button") {
+                guard app.all("notes.draft").first?.value == draft else { return nil }
+                return app.all("notes.add").first(where: \.isEnabled)
+            }
+            try add.perform(kAXPressAction)
             let row = try await waitFor("notes.row", containing: "billing is the main risk")
             guard row.descendants().contains(where: { $0.identifier == "notes.flagged" }) else { throw UIError("Note isn't flagged: \(row.text)") }
             guard !row.text.contains("!") else { throw UIError("The ! wasn't stripped: \(row.text)") }
@@ -56,7 +58,7 @@ struct UIDemo: AsyncParsableCommand {
         try await step("'what did they just say?' is answered from the transcript") {
             try app.press("Ask")  // The side panel's tab.
             try await app.type("what did they just say?", into: try app.find("ask.field"), submit: true)
-            _ = try await waitFor("ask.answer", containing: "They said")
+            _ = try await waitFor("ask.answer", containing: "DPA timeline")
         }
 
         try await step("other questions go to the LLM with the transcript") {
@@ -70,12 +72,22 @@ struct UIDemo: AsyncParsableCommand {
             _ = try await waitFor("tag", containing: "acme")
         }
 
-        try await step("stop, then the summary shows the flagged note") {
-            try app.press("meeting.stop")
-            _ = try await waitFor("meeting.state", containing: "Finished", timeout: 20)
+        try await step("generate a summary that includes the flagged note") {
+            try app.press("meeting.summarize")
             _ = try await waitFor("summary.overview", containing: "(echo)")
             _ = try await waitFor("summary", containing: "billing is the main risk")
-            guard app.all("meeting.retranscribe").isEmpty else { throw UIError("Retranscription action is still present") }
+        }
+
+        try await step("return to the same note from the summary twice") {
+            try app.press("Notes")
+            for _ in 0..<2 {
+                let timestamp = try await app.wait("the note timestamp") { app.all("0:27").first }
+                try timestamp.perform(kAXPressAction)
+                _ = try await waitFor("transcript.segment", containing: "DPA timeline")
+                try app.press("Summary")
+                _ = try await waitFor("summary.overview", containing: "(echo)")
+                _ = try await app.wait("the transcript to close") { app.all("transcript.segment").isEmpty ? true : nil }
+            }
         }
 
         try await step("create a folder from the sidebar") {
@@ -88,7 +100,7 @@ struct UIDemo: AsyncParsableCommand {
 
         try await step("go back to the meeting from Recents and file it into the folder") {
             try await app.wait("the meeting in Recents") { app.all("sidebar.recent").first }.perform(kAXPressAction)
-            _ = try await waitFor("meeting.state", containing: "Finished")
+            _ = try await app.wait("the meeting title") { app.all("meeting.title").first }
             try app.press("organize.folder")
             let item = try await app.wait("the Vendors menu item") {
                 app.all("organize.folder").first?.descendants().first { $0.role == kAXMenuItemRole && $0.title == "Vendors" }
@@ -120,7 +132,6 @@ struct UIDemo: AsyncParsableCommand {
             if segments.isEmpty || segments.contains(where: { !$0.isFinal }) { problems.append("\(segments.count) segments, some not final") }
             if summary?.flagged.contains(where: { $0.contains("billing is the main risk") }) != true { problems.append("summary is \(String(describing: summary))") }
             if entry.meeting.endedAt == nil { problems.append("meeting has no end time") }
-            if entry.meeting.micAudioPath != nil || entry.meeting.systemAudioPath != nil { problems.append("meeting retained audio paths") }
             guard problems.isEmpty else { throw UIError(problems.joined(separator: "; ")) }
         }
 
@@ -134,7 +145,7 @@ struct UIDemo: AsyncParsableCommand {
             try sources.perform(kAXPressAction)
             let source = try await app.wait("a saved meeting source") { app.all("libraryAsk.source").first }
             try source.perform(kAXPressAction)
-            _ = try await waitFor("meeting.state", containing: "Finished")
+            _ = try await app.wait("the meeting title") { app.all("meeting.title").first }
             try app.press("sidebar.askMeetings")
             _ = try await waitFor("libraryAsk.answer", containing: "(echo)")
         }
@@ -171,7 +182,7 @@ struct UIDemo: AsyncParsableCommand {
             try app.press("Open")
             let source = try await app.wait("todo source link") { app.all("todo.source").first(where: \.isEnabled) }
             try source.perform(kAXPressAction)
-            _ = try await waitFor("meeting.state", containing: "Finished")
+            _ = try await app.wait("the meeting title") { app.all("meeting.title").first }
             try app.press("meeting.addTodo")
             let title = try await app.wait("new meeting todo title") { app.all("todo.editor.title").first }
             try await app.type("Send meeting follow-up", into: title)

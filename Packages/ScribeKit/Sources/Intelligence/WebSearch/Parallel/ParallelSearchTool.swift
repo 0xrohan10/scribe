@@ -1,7 +1,7 @@
 import Core
 import Foundation
 
-/// Parallel's Search API (`POST /v1/search`). Uses `fast` mode (≈1 s) since answers are needed mid-meeting.
+/// Parallel's Search API (`POST /v1/search`). Uses `fast` mode for interactive Q&A.
 public struct ParallelSearchTool: WebSearchTool {
     public static let defaultBaseURL = URL(string: "https://api.parallel.ai")!
 

@@ -42,7 +42,7 @@ public struct JevSearchGate: SearchGate {
                 "needs_web": [
                     "type": "noul",
                     "instructions":
-                        "Answering `question` well requires information from the web that isn't in `transcript`, the live meeting transcript.",
+                        "Answering `question` well requires information from the web that isn't in `transcript`, the saved meeting transcript.",
                     "criteria": [
                         "true":
                             "The answer depends on facts from outside the meeting, such as a company's pricing or products, recent news, public people, technical documentation, or definitions the meeting doesn't explain.",

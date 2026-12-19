@@ -25,7 +25,9 @@ public struct LLMSummarizer: MeetingSummarizer {
             messages: [LLMMessage(role: .user, content: Prompts.summaryInput(meeting: meeting, transcript: transcript, notes: notes))],
             params: params)
         let text = try await llm.completeText(request)
-        return SummaryParser.parse(text, meetingID: meeting.id, templateID: template.id)
+        var summary = SummaryParser.parse(text, meetingID: meeting.id, templateID: template.id)
+        summary.uncertainTerms = UncertainTerm.recommendations(summary.uncertainTerms, in: transcript)
+        return summary
     }
 }
 

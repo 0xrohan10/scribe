@@ -44,7 +44,6 @@ import Testing
         #expect(entries[0].folderID == nil && entries[0].tags.isEmpty)
     }
 
-    /// The session re-saves its own copy of the meeting on stop, rename and template change.
     @Test func resavingMeetingKeepsFolderAndTags() async throws {
         var m = try await meeting("M")
         let folder = try await db.library.createFolder(named: "Sales")
@@ -81,11 +80,46 @@ import Testing
         let queue = try DatabaseQueue()
         try ScribeDatabase.migrator.migrate(queue, upTo: "v1")
         let m = Meeting(title: "From v1")
-        try await queue.write { try MeetingRecord(m).insert($0) }
+        try await queue.write { db in
+            try db.execute(
+                sql: "INSERT INTO meeting (id, title, startedAt, templateID) VALUES (?, ?, ?, ?)",
+                arguments: [m.id, m.title, m.startedAt, m.templateID])
+        }
 
         let upgraded = try ScribeDatabase(writer: queue)
         let entries = try await upgraded.library.entries()
         #expect(entries.map(\.meeting.title) == ["From v1"])
         #expect(entries.first?.folderID == nil)
+        #expect(entries.first?.meeting.guestCoverageIssueAt == nil)
+    }
+
+    @Test func upgradingRecordedMeetingPreservesSavedContentsAndManualTitle() async throws {
+        let queue = try DatabaseQueue()
+        try ScribeDatabase.migrator.migrate(queue, upTo: "v4-guest-coverage")
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let meeting = Meeting(
+            title: "Edited by hand", app: .zoom, startedAt: start, endedAt: start.addingTimeInterval(60),
+            micAudioPath: "legacy/mic.m4a", systemAudioPath: "legacy/system.m4a", guestCoverageIssueAt: start)
+        let note = Note(meetingID: meeting.id, text: "Check the quote", timestamp: 15, flagged: true, createdAt: start)
+        let summary = MeetingSummary(meetingID: meeting.id, templateID: "general", overview: "Quote requested.", createdAt: start)
+        try await queue.write { db in
+            try MeetingRecord(meeting).insert(db)
+            for (speaker, text, time) in [("me", "Can you send a quote?", 2), ("them", "Yes.", 10)] {
+                try db.execute(
+                    sql: "INSERT INTO segment (id, meetingID, speaker, text, start, end, isFinal) VALUES (?, ?, ?, ?, ?, ?, 1)",
+                    arguments: [UUID(), meeting.id, speaker, text, time, time + 1])
+            }
+            try NoteRecord(note).insert(db)
+            try SummaryRecord(meetingID: meeting.id, payload: summary, createdAt: start).insert(db)
+            try db.execute(sql: "UPDATE summary SET payload = json_remove(payload, '$.uncertainTerms')")
+        }
+
+        let upgraded = try ScribeDatabase(writer: queue)
+        #expect(try await upgraded.library.entries().first?.meeting == meeting)
+        let turns = try await upgraded.transcripts.segments(meetingID: meeting.id)
+        #expect(turns.map(\.speaker) == [.me, .them])
+        #expect(turns.map(\.text) == ["Can you send a quote?", "Yes."])
+        #expect(try await upgraded.notes.notes(meetingID: meeting.id) == [note])
+        #expect(try await upgraded.summaries.summary(meetingID: meeting.id) == summary)
     }
 }

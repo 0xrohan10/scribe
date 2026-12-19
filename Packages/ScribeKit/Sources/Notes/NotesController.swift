@@ -27,13 +27,11 @@ public struct NoteDraft: Sendable, Equatable {
 /// Owns one meeting's notes. A leading `!` flags the note for the summary ("! budget isn't approved").
 public actor NotesController {
     public nonisolated let meetingID: UUID
-    private let clock: SessionClock
     private let repository: any NoteRepository
     public private(set) var notes: [Note] = []
 
-    public init(meetingID: UUID, clock: SessionClock, repository: any NoteRepository) {
+    public init(meetingID: UUID, repository: any NoteRepository) {
         self.meetingID = meetingID
-        self.clock = clock
         self.repository = repository
     }
 
@@ -47,13 +45,13 @@ public actor NotesController {
     @discardableResult
     public func commit(_ draft: NoteDraft, flagged: Bool = false) async throws -> Note? {
         var text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
+        guard !text.isEmpty, let timestamp = draft.anchor else { return nil }
         var flagged = flagged
         if text.hasPrefix("!") {
             flagged = true
             text = text.dropFirst().trimmingCharacters(in: .whitespaces)
         }
-        let note = Note(meetingID: meetingID, text: text, timestamp: draft.anchor ?? clock.now, flagged: flagged)
+        let note = Note(meetingID: meetingID, text: text, timestamp: timestamp, flagged: flagged)
         try await repository.save(note)
         insert(note)
         return note

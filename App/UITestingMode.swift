@@ -5,8 +5,7 @@ import Foundation
 import Persistence
 import Settings
 
-/// `Scribe --ui-testing <dir>` runs the real UI against fake audio, the fake transcriber and the echo LLM, with its
-/// database in `<dir>/scribe.sqlite` and settings that reset on every launch. `scribe ui` drives it.
+/// `Scribe --ui-testing <dir>` reviews a synthetic saved meeting with an offline LLM.
 @MainActor
 enum UITestingMode {
     static let directory: URL? = {
@@ -16,18 +15,38 @@ enum UITestingMode {
     }()
 
     static func makeModel(in dir: URL) -> AppModel {
-        var settings = AppSettings()
-        settings.transcriptionProviderID = "fake"
-        settings.promptWhenMeetingDetected = false
         let database: ScribeDatabase
         do {
             database = try ScribeDatabase(url: dir.appending(path: "scribe.sqlite"))
         } catch {
             fatalError("UI testing: couldn't open the database in \(dir.path): \(error)")
         }
-        return AppModel(
-            uiTesting: settings, secrets: NoSecrets(), database: database,
-            sources: { _ in [SilentSource(.system), SilentSource(.mic, from: 2)] }, llm: EchoLLM())
+        let model = AppModel(uiTesting: AppSettings(), secrets: NoSecrets(), database: database, llm: EchoLLM())
+        Task {
+            do {
+                if try await database.meetings.recent(limit: 1).isEmpty {
+                    _ = try await seedRoadmapMeeting(in: database)
+                }
+                await model.refreshRecent()
+            } catch {
+                model.lastError = "Couldn't load the UI test fixture: \(error.localizedDescription)"
+            }
+        }
+        return model
+    }
+
+    static func seedRoadmapMeeting(in db: ScribeDatabase) async throws -> Meeting {
+        let start = Date(timeIntervalSince1970: 1_750_000_000)
+        let meeting = Meeting(title: "Q4 roadmap review", app: .zoom, startedAt: start, endedAt: start.addingTimeInterval(60))
+        try await db.meetings.save(meeting)
+        try await db.transcripts.upsert([
+            TranscriptSegment(speaker: .them, text: "Thanks everyone for joining. Let's review the billing migration.", start: 0, end: 8, isFinal: true,
+                              speakerID: "guest-1", speakerName: "Alex"),
+            TranscriptSegment(speaker: .me, text: "We'll run a dry run before we move subscriptions.", start: 10, end: 17, isFinal: true),
+            TranscriptSegment(speaker: .them, text: "Let's ask legal for the DPA timeline this week.", start: 20, end: 27, isFinal: true,
+                              speakerID: "guest-1", speakerName: "Alex"),
+        ], meetingID: meeting.id)
+        return meeting
     }
 }
 

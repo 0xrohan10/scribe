@@ -78,7 +78,7 @@ struct CalendarSettingsSection: View {
             }
             Button("Cancel", role: .cancel) { disconnecting = nil }
         } message: {
-            Text("Scribe will remove this account's local credentials and events. Saved recordings and notes stay unchanged. You can also remove Scribe's access in your Google account settings.")
+            Text("Scribe will remove this account's local credentials and events. Saved meetings and notes stay unchanged. You can also remove Scribe's access in your Google account settings.")
         }
     }
 }
@@ -92,7 +92,7 @@ struct UpcomingView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Upcoming").font(Theme.serif(30))
-                    Text("Your next seven days. Start a recording with the meeting title.")
+                    Text("Events from your selected calendars for the next seven days.")
                         .font(.system(size: 13)).foregroundStyle(Theme.secondary)
                 }
                 Spacer()
@@ -174,9 +174,6 @@ struct UpcomingView: View {
                     .font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
-            Button("Start recording", systemImage: "record.circle") { app.startMeeting(title: event.title) }
-                .buttonStyle(QuietButtonStyle())
-                .accessibilityLabel("Start recording \(event.title)")
         }
         .padding(.vertical, 18)
     }

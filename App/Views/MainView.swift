@@ -18,7 +18,6 @@ struct MainView: View {
         .foregroundStyle(Theme.text)
         .tint(Theme.highlight)
         .frame(minWidth: 980, minHeight: 600)
-        .task { await app.library.reload() }
         .alert(
             "Couldn't update the library",
             isPresented: Binding(get: { app.library.lastError != nil }, set: { if !$0 { app.library.lastError = nil } })
@@ -70,10 +69,6 @@ struct Sidebar: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 6)
                 .padding(.bottom, 14)
-            recordButton
-                .padding(.horizontal, 10)
-                .padding(.bottom, 12)
-
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
                     row("Meetings", icon: "tray.full", count: library.entries.count, filter: .all)
@@ -126,7 +121,7 @@ struct Sidebar: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.bottom, 12)
-                .motion(Motion.quick, value: library.folders.map(\.id) + library.entries.map(\.id))
+                .motion(Motion.quick, value: library.folders.map(\.id) + library.entries.prefix(20).map(\.id))
                 .motion(Motion.quick, value: isNamingFolder)
             }
             .scrollIndicators(.never)
@@ -144,49 +139,6 @@ struct Sidebar: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-    }
-
-    private var recordButton: some View {
-        ZStack {
-            if let current = app.current, current.isRecording {
-                Button { app.showCurrentMeeting() } label: {
-                    HStack(spacing: 10) {
-                        RecordingDot()
-                        Text("Recording").font(.system(size: 13, weight: .medium))
-                        Spacer()
-                        TimelineView(.periodic(from: .now, by: 1)) { _ in
-                            Text(current.clock.now.clockString).font(.system(size: 12).monospacedDigit()).foregroundStyle(Theme.secondary)
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(Theme.recording.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityIdentifier("sidebar.recording")
-                .transition(.rise)
-            } else {
-                Button { app.startMeeting() } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "record.circle").frame(width: 18)
-                        Text("New recording")
-                        Spacer()
-                        Image(systemName: "square.and.pencil").foregroundStyle(Theme.tertiary)
-                    }
-                    .font(.system(size: 13, weight: .medium))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.border))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityIdentifier("sidebar.newRecording")
-                .transition(.rise)
-            }
-        }
-        .motion(value: app.current?.isRecording == true)
     }
 
     private var folderNameField: some View {
@@ -221,8 +173,7 @@ struct Sidebar: View {
     }
 
     private func recentRow(_ meeting: Meeting) -> some View {
-        let isLive = app.current?.id == meeting.id && app.isRecording
-        return SidebarRow(title: meeting.title, isSelected: app.route == .meeting && app.shown?.id == meeting.id, trailingDot: isLive) {
+        SidebarRow(title: meeting.title, isSelected: app.route == .meeting && app.shown?.id == meeting.id) {
             app.openPast(meeting)
         }
         .accessibilityIdentifier("sidebar.recent")
@@ -249,7 +200,6 @@ private struct SidebarRow: View {
     var icon: String?
     var count: Int?
     let isSelected: Bool
-    var trailingDot = false
     /// A dragged meeting is over this row and would be filed here on drop.
     var isTargeted = false
     let action: () -> Void
@@ -263,7 +213,6 @@ private struct SidebarRow: View {
                 }
                 Text(title).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 4)
-                if trailingDot { RecordingDot() }
                 if let count, count > 0 {
                     Text("\(count)").font(.system(size: 11).monospacedDigit()).foregroundStyle(Theme.tertiary)
                         .contentTransition(.numericText(value: Double(count)))
@@ -306,12 +255,5 @@ private struct SectionHeader<Accessory: View>: View {
 extension SectionHeader where Accessory == EmptyView {
     init(title: String) {
         self.init(title: title) { EmptyView() }
-    }
-}
-
-/// A red recording indicator without animation.
-struct RecordingDot: View {
-    var body: some View {
-        Circle().fill(Theme.recording).frame(width: 7, height: 7)
     }
 }

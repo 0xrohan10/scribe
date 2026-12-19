@@ -3,57 +3,57 @@ import SwiftUI
 
 @main
 struct ScribeApp: App {
-    @State private var model: AppModel
-
-    init() {
-        // As an LSUIElement app with an Icon Composer icon, AppKit falls back to the generic app icon for alerts;
-        // IconServices renders the real one, as Finder and the Dock do.
-        NSApplication.shared.applicationIconImage = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
-        #if DEBUG
-        if let dir = ScreenshotMode.directory {
-            let model = ScreenshotMode.makeModel()
-            _model = State(initialValue: model)
-            Task { await ScreenshotMode.run(model: model, to: dir) }
-            return
-        }
-        if let dir = UITestingMode.directory {
-            _model = State(initialValue: UITestingMode.makeModel(in: dir))
-            return
-        }
-        #endif
-        _model = State(initialValue: AppModel())
-    }
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
         MenuBarExtra {
-            MenuBarContent(model: model)
+            MenuBarContent(model: delegate.model)
         } label: {
-            if model.isRecording {
-                Image(systemName: "record.circle.fill")
-            } else {
-                Image("ScribeMark").accessibilityLabel("Scribe")
-            }
+            Image("ScribeMark").accessibilityLabel("Scribe")
         }
     }
 }
 
-/// AppKit manages the main window so notification actions can open it without SwiftUI's `openWindow`.
-///
-/// While this window is open, Scribe shows a Dock icon and appears in ⌘-Tab.
 @MainActor
-final class MainWindowController: NSObject, NSWindowDelegate {
+private final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model: AppModel
+
+    override init() {
+        #if DEBUG
+        if let dir = ScreenshotMode.directory {
+            let model = ScreenshotMode.makeModel()
+            self.model = model
+            Task { await ScreenshotMode.run(model: model, to: dir) }
+            return
+        }
+        if let dir = UITestingMode.directory {
+            model = UITestingMode.makeModel(in: dir)
+            return
+        }
+        #endif
+        model = AppModel()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        model.showWindow()
+        return false
+    }
+}
+
+/// AppKit manages the main window so menu actions can open it without SwiftUI's `openWindow`.
+@MainActor
+final class MainWindowController {
     private var window: NSWindow?
 
     func show(app: AppModel) {
         let window = window ?? makeWindow(app: app)
         self.window = window
-        NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
     }
 
     private func makeWindow(app: AppModel) -> NSWindow {
@@ -61,7 +61,6 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.delegate = self
         window.identifier = NSUserInterfaceItemIdentifier("main")
         window.title = "Scribe"
         window.titleVisibility = .hidden

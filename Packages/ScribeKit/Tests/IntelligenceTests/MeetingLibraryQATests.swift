@@ -77,6 +77,25 @@ private struct LibraryTestLLM: LLMProvider {
         #expect(await search.limit == 12)
     }
 
+    @Test func sourceNumbersFollowMeetingDatesInBothQuotesAndPrompt() async throws {
+        let older = evidence()
+        let newer = MeetingEvidence(id: "later", meeting: Meeting(title: "Follow-up", startedAt: Date(timeIntervalSince1970: 200)),
+                                    kind: .note, text: "Changed to monthly.")
+        let requests = LibraryRequestSpy()
+        let engine = MeetingLibraryQA(llm: LibraryTestLLM(spy: requests), search: LibrarySearchSpy([newer, older]))
+        var quotes: [MeetingEvidence] = []
+        for try await event in engine.answer("How did billing change?") {
+            if case .sources(let sources) = event { quotes = sources }
+        }
+        #expect(quotes == [older, newer])
+        let prompt = try #require(await requests.requests.first?.system)
+        let json = try #require(prompt.components(separatedBy: "Retrieved sources (JSON):").last)
+        struct Entry: Decodable { let citation: Int; let quote: String }
+        let entries = try JSONDecoder().decode([Entry].self, from: Data(json.utf8))
+        #expect(entries.map(\.citation) == [1, 2])
+        #expect(entries.map(\.quote) == quotes.map(\.text))
+    }
+
     @Test func noMatchesDoNotCallTheAI() async throws {
         let requests = LibraryRequestSpy()
         let engine = MeetingLibraryQA(llm: LibraryTestLLM(spy: requests), search: LibrarySearchSpy([]))

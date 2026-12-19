@@ -1,44 +1,6 @@
 import Core
 import Foundation
 
-/// Real-time silence: a 0.5 s chunk every 0.5 s from `from` until `until` on the session clock, then holds
-/// the stream open until `stop()`, like a live source would.
-public actor SilentSource: AudioSource {
-    public nonisolated let source: AudioChunk.Source
-    let from: TimeInterval
-    let until: TimeInterval
-    private var continuation: AsyncStream<AudioChunk>.Continuation?
-    private var feeder: Task<Void, Never>?
-
-    public init(_ source: AudioChunk.Source, from: TimeInterval = 0, until: TimeInterval = .infinity) {
-        self.source = source
-        self.from = from
-        self.until = until
-    }
-
-    public func start(clock: SessionClock, recordingTo url: URL?) -> AsyncStream<AudioChunk> {
-        let (stream, continuation) = AsyncStream.makeStream(of: AudioChunk.self)
-        self.continuation = continuation
-        let (source, from, until) = (source, from, until)
-        feeder = Task {
-            var t = from
-            while t + 0.5 <= until, !Task.isCancelled {
-                // Deliver each chunk after its duration has elapsed, like a real capture buffer.
-                let wait = t + 0.5 - clock.now
-                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-                continuation.yield(AudioChunk(source: source, pcm: .init(repeating: 0, count: 8000), sampleRate: 16_000, timestamp: t))
-                t += 0.5
-            }
-        }
-        return stream
-    }
-
-    public func stop() {
-        feeder?.cancel()
-        continuation?.finish()
-    }
-}
-
 /// Answers by describing what it was sent, so you can see what reached the model.
 /// Summary requests get a JSON summary built from the prompt's transcript and notes.
 public struct EchoLLM: LLMProvider {
@@ -64,8 +26,8 @@ public struct EchoLLM: LLMProvider {
 
     private static func summary(_ req: LLMRequest) -> String {
         let input = lines(in: req.messages.last?.content ?? "")
-        let transcript = input.filter { $0.hasPrefix("[") && ($0.contains("] Me:") || $0.contains("] Them:")) }
-        let notes = input.filter { $0.hasPrefix("★ [") || ($0.hasPrefix("[") && !transcript.contains($0)) }
+        let transcript = input.drop(while: { $0 != "<transcript>" }).prefix(while: { $0 != "</transcript>" }).filter { $0.hasPrefix("[") }
+        let notes = input.drop(while: { !$0.hasPrefix("<my_notes") }).prefix(while: { $0 != "</my_notes>" }).filter { $0.hasPrefix("★ [") || $0.hasPrefix("[") }
         let payload: [String: Any] = [
             "overview": "(echo) \(transcript.count) transcript lines and \(notes.count) notes.",
             "decisions": [],

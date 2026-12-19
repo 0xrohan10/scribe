@@ -6,11 +6,45 @@ import Persistence
 @Suite struct MeetingSearchTests {
     let db = try! ScribeDatabase.inMemory()
 
+    @Test func findsRenamedFollowUpsWithoutRepeatingQuestionKeywords() async throws {
+        let kickoff = Meeting(title: "Planning", startedAt: Date(timeIntervalSince1970: 100))
+        let review = Meeting(title: "Readiness review")
+        let signoff = Meeting(title: "Steering committee")
+        let unrelated = Meeting(title: "Other team")
+        for (meeting, text) in [
+            (kickoff, "Launch date for Atlas payment gateway proposed for Monday."),
+            (review, "Payment gateway still blocked."),
+            (signoff, "Atlas approved for Friday."),
+            (unrelated, "Atlasian payment approved for Monday."),
+        ] {
+            try await db.meetings.save(meeting)
+            try await db.notes.save(Note(meetingID: meeting.id, text: text, timestamp: 0))
+        }
+        let results = try await db.meetingSearch.search("How did the launch date change?", limit: 12)
+        #expect(Set(results.map { $0.meeting.id }) == [kickoff.id, review.id, signoff.id])
+        #expect(results.contains { $0.text == "Atlas approved for Friday." })
+        try await db.meetings.delete(id: kickoff.id)
+        #expect(try await db.meetingSearch.search("launch date", limit: 12).isEmpty)
+    }
+
+    @Test func makesRoomForEarlierMeetingsInALongSeries() async throws {
+        for day in 1...6 {
+            let meeting = Meeting(title: "Weekly sync", startedAt: Date(timeIntervalSince1970: Double(day)))
+            try await db.meetings.save(meeting)
+            for _ in 0..<4 {
+                try await db.notes.save(Note(meetingID: meeting.id, text: "Billing status", timestamp: 0))
+            }
+        }
+        let results = try await db.meetingSearch.search("billing", limit: 12)
+        #expect(results.count == 12)
+        #expect(Set(results.map { $0.meeting.id }).count == 6)
+    }
+
     @Test func findsTranscriptsNotesAndSummaryItemsAcrossMeetings() async throws {
         let first = Meeting(title: "Vendor review"), second = Meeting(title: "Follow-up")
         try await db.meetings.save(first)
         try await db.meetings.save(second)
-        try await db.transcripts.upsert([TranscriptSegment(speaker: .them, text: "Billing starts on Monday.", start: 42, end: 48, isFinal: true)], meetingID: first.id)
+        try await db.transcripts.upsert([TranscriptSegment(speaker: .them, text: "Billing starts on Monday.", start: 42, end: 48, isFinal: true, speakerName: "Élodie")], meetingID: first.id)
         try await db.notes.save(Note(meetingID: second.id, text: "Rohan owns billing migration.", timestamp: 12))
         try await db.summaries.save(MeetingSummary(meetingID: second.id, templateID: "general", overview: "Vendor review", decisions: ["Use annual billing."]))
         let results = try await db.meetingSearch.search("What did we decide about billing?", limit: 12)
@@ -18,6 +52,9 @@ import Persistence
         #expect(Set(results.map { $0.meeting.id }) == [first.id, second.id])
         #expect(results.first(where: { $0.kind == .transcript })?.timestamp == 42)
         #expect(results.contains { $0.text == "Use annual billing." })
+        let bySpeaker = try #require(try await db.meetingSearch.search("élodie", limit: 12).first)
+        #expect(bySpeaker.speakerLabel == "Them (Élodie)")
+        #expect(bySpeaker.text == "Billing starts on Monday.")
     }
 
     @Test func olderMatchesAreNotLimitedToRecentMeetings() async throws {

@@ -20,18 +20,27 @@ struct AskPane: View {
                                         ? .rise(from: .bottomTrailing)
                                         : .rise(from: .bottomLeading).animation(Motion.quick.delay(0.08)))
                         }
+                        if !vm.proposedCorrections.isEmpty {
+                            Text("Fix replaces all matches in this transcript and saves the spelling to your vocabulary.")
+                                .font(.caption).foregroundStyle(Theme.secondary)
+                            ForEach(vm.proposedCorrections, id: \.self) { term in
+                                CorrectionRow(term: term, fix: { edit in Task { await vm.fix(edit) } },
+                                              dismiss: vm.dismissProposal)
+                            }
+                        }
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 12)
                     .motion(Motion.quick, value: vm.messages.map(\.id))
                 }
                 .onChange(of: vm.messages.last?.text) {
-                    if let last = vm.messages.last { proxy.scrollTo(last.id, anchor: .bottom) }
+                    if let term = vm.proposedCorrections.last { proxy.scrollTo(term, anchor: .bottom) }
+                    else if let last = vm.messages.last { proxy.scrollTo(last.id, anchor: .bottom) }
                 }
             }
             .overlay {
                 if vm.messages.isEmpty {
-                    Text(vm.canAsk ? "Try \"what did they just say?\" or \"what's their pricing?\"" : "Add an AI provider in Settings to ask questions.")
+                    Text(vm.canAsk ? "Try \"What did we decide?\" or \"What needs follow-up?\"" : "Add an AI provider in Settings to ask questions.")
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.secondary)
                         .multilineTextAlignment(.center)

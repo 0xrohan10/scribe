@@ -22,11 +22,5 @@
 	<string>0</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
-	<key>LSUIElement</key>
-	<true/>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>Scribe records the meeting app's audio to transcribe what other people say.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Scribe records your microphone to transcribe what you say in meetings.</string>
 </dict>
 </plist>

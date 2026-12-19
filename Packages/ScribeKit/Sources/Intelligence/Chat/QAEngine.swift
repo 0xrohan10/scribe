@@ -29,7 +29,7 @@ public struct RollingTranscriptContext: TranscriptContextProvider {
     }
 }
 
-/// Answers questions during a meeting: "what did they just say" locally, everything else via the LLM.
+/// Answers questions about a saved meeting, using local transcript excerpts for recent speech.
 public struct QAEngine: Sendable {
     public var llm: any LLMProvider
     public var webSearch: (any WebSearchTool)?
@@ -57,14 +57,13 @@ public struct QAEngine: Sendable {
         self.vocabulary = vocabulary
     }
 
-    /// Fixes a word the transcriber got wrong, e.g. heard "Rowan", correct "Rohan". Returns what to tell the user.
+    /// Returns the status of a proposed transcript correction.
     public typealias Corrector = @Sendable (_ heard: String, _ correct: String) async throws -> String
 
     static let correctionTool = LLMTool.function(
         name: "correct_transcript",
-        description: "Fix a word, name or phrase the transcription keeps getting wrong, when the user says it's misspelled "
-            + "or misheard (e.g. \"it's Rohan, not Rowan\"). Rewrites this meeting's transcript and saves the spelling "
-            + "for future meetings. Call once per correction.",
+        description: "Propose a correction only when the user asks to fix a misheard word, name or phrase. "
+            + "The user must approve the change. Call once per correction.",
         parameters: [
             LLMToolParameter("heard", description: "The words as the transcript has them, e.g. \"Rowan\"."),
             LLMToolParameter("correct", description: "How they should be written, e.g. \"Rohan\"."),
@@ -72,7 +71,7 @@ public struct QAEngine: Sendable {
 
     /// - Parameters:
     ///   - history: earlier Q&A turns from this meeting, oldest first.
-    ///   - correct: when set, the model can fix misheard words in the transcript.
+    ///   - correct: when set, the model can propose spelling corrections.
     public func answer(
         _ question: String, transcript: Transcript, now: TimeInterval, history: [LLMMessage] = [], correct: Corrector? = nil
     ) -> AsyncThrowingStream<LLMDelta, Error> {
@@ -113,7 +112,8 @@ public struct QAEngine: Sendable {
                     for try await delta in llm.complete(request) {
                         switch delta {
                         case .toolCall(let call):
-                            guard let correct, let heard = call.arguments["heard"], let right = call.arguments["correct"] else { continue }
+                            guard call.name == "correct_transcript", let correct,
+                                  let heard = call.arguments["heard"], let right = call.arguments["correct"] else { continue }
                             let result: String
                             do {
                                 result = try await correct(heard, right)
@@ -165,8 +165,9 @@ public enum RecentSpeechAnswerer {
         var recent = spoken.filter { $0.end >= now - window }
         if recent.isEmpty, let last = spoken.last { recent = [last] }
         guard let first = recent.first else {
-            return speaker == .me ? "You haven't said anything yet." : "Nobody else has said anything yet."
+            return speaker == .me ? "The transcript has no turns from you." : "The transcript has no guest turns."
         }
+        if recent.contains(where: { $0.speakerName != nil }) { return transcript.formatted(recent) }
         let who = speaker == .me ? "You said" : "They said"
         let quote = recent.map(\.text).joined(separator: " ")
         return "\(who) (from \(first.start.clockString)): “\(quote)”"

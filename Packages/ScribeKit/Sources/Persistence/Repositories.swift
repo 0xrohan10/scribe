@@ -23,13 +23,6 @@ struct GRDBMeetingRepository: MeetingRepository {
         }
     }
 
-    func finish(id: UUID, at endedAt: Date) async throws {
-        try await writer.write { db in
-            let changed = try MeetingRecord.filter(key: id).updateAll(db, Column("endedAt").set(to: endedAt))
-            guard changed == 1 else { throw CocoaError(.fileNoSuchFile) }
-        }
-    }
-
     func meeting(id: UUID) async throws -> Meeting? {
         try await writer.read { try MeetingRecord.fetchOne($0, key: id)?.model }
     }

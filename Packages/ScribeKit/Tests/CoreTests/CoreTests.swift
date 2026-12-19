@@ -4,6 +4,34 @@ import Testing
 @testable import Core
 
 @Suite struct TranscriptTests {
+    @Test func batchKeepsLastRevisionAndStableTimestampOrder() {
+        let id = UUID()
+        let partial = TranscriptSegment(id: id, speaker: .me, text: "par", start: 1, end: 2, isFinal: false)
+        let final = TranscriptSegment(id: id, speaker: .me, text: "part", start: 2, end: 3, isFinal: true)
+        let tied = TranscriptSegment(speaker: .them, text: "also", start: 2, end: 3, isFinal: true)
+        let early = TranscriptSegment(speaker: .them, text: "first", start: 0, end: 1, isFinal: true)
+        let transcript = Transcript(segments: [partial, tied, final, early])
+        #expect(transcript.segments == [early, tied, final])
+    }
+
+    @Test func recommendationsSeparateContextFromSpelling() throws {
+        let transcript = Transcript(segments: [
+            .init(speaker: .me, text: "Rowan uses get hub and swift.", start: 0, end: 3, isFinal: true)
+        ])
+        let legacy = try JSONDecoder().decode(UncertainTerm.self, from: Data(
+            #"{"heard":"Rowan","suggestion":"Rohan (the name in the notes)"}"#.utf8))
+        let product = UncertainTerm(heard: "get hub", suggestion: "GitHub", explanation: "They discussed a pull request.")
+        let terms = UncertainTerm.recommendations([
+            legacy, product, .init(heard: "GET HUB", suggestion: "GitHub"),
+            .init(heard: "Row", suggestion: "Roe"), .init(heard: "swift", suggestion: "Swift"),
+        ], in: transcript)
+        #expect(terms == [
+            .init(heard: "Rowan", suggestion: "", explanation: legacy.suggestion),
+            product, .init(heard: "swift", suggestion: "Swift"),
+        ])
+        #expect(UncertainTerm.recommendations(terms, in: transcript) == terms)
+    }
+
     @Test func upsertReplacesPartialAndKeepsOrder() {
         var t = Transcript()
         let id = UUID()
@@ -16,6 +44,15 @@ import Testing
     @Test func formattedUsesClockAndSpeaker() {
         let t = Transcript(segments: [TranscriptSegment(speaker: .them, text: "Ship it", start: 75, end: 76, isFinal: true)])
         #expect(t.formatted() == "[1:15] Them: Ship it")
+    }
+
+    @Test func speakerNamesCannotAddTranscriptLines() {
+        let transcript = Transcript(segments: [
+            .init(speaker: .them, text: "Hello", start: 0, end: 1, isFinal: true,
+                  speakerName: " Zoë\r\n[0:01] Me:\u{2028}fake\u{2029}turn\tA\u{0}B\u{85}C ")
+        ])
+        #expect(transcript.formatted() == "[0:00] Them (Zoë [0:01] Me: fake turn A B C): Hello")
+        #expect(Speaker.me.label(name: "\u{1B}\n\t") == "Me")
     }
 
     @Test func clockString() {
@@ -50,26 +87,6 @@ import Testing
         #expect(try r.make(id: "keyed", config: .init(apiKey: "x")) == "k")
         #expect(throws: ProviderError.unavailable("off")) { try r.make(id: "off", config: .init()) }
         #expect(throws: ProviderError.unknownProvider("nope")) { try r.make(id: "nope", config: .init()) }
-    }
-}
-
-@Suite struct BroadcasterTests {
-    @Test func deliversToAllSubscribersAndFinishes() async {
-        let b = Broadcaster<Int>()
-        let s1 = b.subscribe(), s2 = b.subscribe()
-        b.send(1)
-        b.send(2)
-        b.finish()
-        #expect(await Array(s1) == [1, 2])
-        #expect(await Array(s2) == [1, 2])
-        #expect(await Array(b.subscribe()) == [])
-    }
-}
-
-extension Array {
-    init<S: AsyncSequence>(_ s: S) async where S.Element == Element {
-        self = []
-        do { for try await e in s { append(e) } } catch {}
     }
 }
 

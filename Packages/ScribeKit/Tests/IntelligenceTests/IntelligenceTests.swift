@@ -279,6 +279,25 @@ import Testing
         #expect(input.range(of: "<my_notes")!.lowerBound < input.range(of: "<transcript>")!.lowerBound)
     }
 
+    @Test(arguments: [false, true])
+    func summaryRequestCarriesGuestCoverageAndAttributionRules(hasCoverageIssue: Bool) async throws {
+        let meeting = Meeting(title: "Synthetic sync", guestCoverageIssueAt: hasCoverageIssue ? .now : nil)
+        let transcript = Transcript(segments: [
+            TranscriptSegment(speaker: .them, text: "We need a test plan.", start: 2, end: 3, isFinal: true, speakerName: "Alex"),
+            TranscriptSegment(speaker: .me, text: "Can you send it Friday?", start: 5, end: 6, isFinal: true),
+        ])
+        let llm = RecordingLLM()
+        _ = try await LLMSummarizer(llm: llm).summarize(meeting: meeting, transcript: transcript, notes: [])
+        let request = try #require(await llm.last)
+        let input = try #require(request.messages.last?.content)
+        #expect(request.system?.contains("Do not infer a specific guest's identity from the track label.") == true)
+        #expect(input.contains("Them (Alex): We need a test plan."))
+        #expect(input.contains("Me: Can you send it Friday?"))
+        #expect(input.contains("guest coverage may be incomplete") == hasCoverageIssue)
+        #expect(input.contains("in `openQuestions` as unconfirmed") == hasCoverageIssue)
+        #expect(input.contains("do not put them in `decisions` or `actionItems`") == hasCoverageIssue)
+    }
+
     @Test func vocabularyOnlyAppearsWhenSet() {
         #expect(!Prompts.summarySystem(template: .general).contains("<vocabulary>"))
         #expect(!Prompts.qaSystem(transcript: "", now: 0).contains("<vocabulary>"))

@@ -64,14 +64,12 @@ func dumpMeeting(_ meeting: Meeting, in db: ScribeDatabase) async throws {
           template  \(meeting.templateID)
           folder    \(folder?.name ?? "-")
           tags      \(entry?.tags.joined(separator: ", ") ?? "-")
-          mic       \(meeting.micAudioPath ?? "-")
-          system    \(meeting.systemAudioPath ?? "-")
         """)
 
     let segments = try await db.transcripts.segments(meetingID: meeting.id)
     print("\nTranscript (\(segments.count) segments)")
     for s in segments {
-        print("  \(s.start.clockString)–\(s.end.clockString)  \(s.speaker == .me ? "Me  " : "Them")  \(s.isFinal ? " " : "~")\(s.text)")
+        print("  \(s.start.clockString)–\(s.end.clockString)  \(s.speakerLabel)  \(s.isFinal ? " " : "~")\(s.text)")
     }
 
     let notes = try await db.notes.notes(meetingID: meeting.id)
@@ -97,5 +95,5 @@ func printSummary(_ s: MeetingSummary) {
 }
 
 private func duration(_ m: Meeting) -> String {
-    m.endedAt.map { $0.timeIntervalSince(m.startedAt).clockString } ?? "live"
+    m.endedAt.map { $0.timeIntervalSince(m.startedAt).clockString } ?? "unknown duration"
 }

@@ -16,16 +16,6 @@ public enum MeetingApp: Sendable, Hashable, Codable {
     }
 }
 
-public enum MeetingEvent: Sendable, Hashable {
-    case started(app: MeetingApp, pid: pid_t)
-    case ended
-}
-
-public protocol MeetingDetector: Sendable {
-    /// Each access returns a new subscription.
-    var events: AsyncStream<MeetingEvent> { get }
-}
-
 public struct Meeting: Sendable, Identifiable, Hashable, Codable {
     public let id: UUID
     public var title: String
@@ -35,10 +25,13 @@ public struct Meeting: Sendable, Identifiable, Hashable, Codable {
     public var templateID: String
     public var micAudioPath: String?
     public var systemAudioPath: String?
+    /// When Scribe first detected that guest transcription coverage could be incomplete.
+    public var guestCoverageIssueAt: Date?
 
     public init(
         id: UUID = UUID(), title: String, app: MeetingApp? = nil, startedAt: Date = .now, endedAt: Date? = nil,
-        templateID: String = SummaryTemplate.general.id, micAudioPath: String? = nil, systemAudioPath: String? = nil
+        templateID: String = SummaryTemplate.general.id, micAudioPath: String? = nil, systemAudioPath: String? = nil,
+        guestCoverageIssueAt: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -48,6 +41,7 @@ public struct Meeting: Sendable, Identifiable, Hashable, Codable {
         self.templateID = templateID
         self.micAudioPath = micAudioPath
         self.systemAudioPath = systemAudioPath
+        self.guestCoverageIssueAt = guestCoverageIssueAt
     }
 }
 
@@ -55,7 +49,7 @@ public struct Note: Sendable, Identifiable, Hashable, Codable {
     public let id: UUID
     public let meetingID: UUID
     public var text: String
-    /// Seconds on the session clock when the note was started.
+    /// Position of the note in the transcript, in seconds.
     public var timestamp: TimeInterval
     public var flagged: Bool
     public var createdAt: Date
@@ -131,10 +125,46 @@ public struct UncertainTerm: Sendable, Hashable, Codable {
     public var heard: String
     /// The model's best guess, e.g. "Rohan".
     public var suggestion: String
+    public var explanation: String?
 
-    public init(heard: String, suggestion: String) {
+    public init(heard: String, suggestion: String, explanation: String? = nil) {
         self.heard = heard
         self.suggestion = suggestion
+        self.explanation = explanation
+    }
+
+    /// Use the same matching rules as Fix, including whole words and case-only changes.
+    public func changes(_ transcript: Transcript) -> Bool {
+        let rule = Vocabulary(entries: [.init(term: suggestion, heardAs: heard)])
+        let correct = rule.makeCorrection()
+        return transcript.segments.contains { $0.isFinal && correct($0.text) != $0.text }
+    }
+
+    /// Keep mixed output as context and let the user supply the spelling.
+    private var suggestedSpelling: String? {
+        let text = suggestion.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count <= Vocabulary.maxLength, text.split(separator: " ").count <= 4,
+            text.contains(where: { $0.isLetter || $0.isNumber }),
+            text.wholeMatch(of: /[\p{L}\p{M}\p{N}._+#&'’ -]+/) != nil,
+            !text.hasSuffix("."),
+            text.lowercased().firstMatch(of: /\b(likely|possibly|probably|perhaps|maybe|means|meant|because|should be|or|i think)\b/) == nil
+        else { return nil }
+        return text
+    }
+
+    public static func recommendations(_ terms: [Self], in transcript: Transcript) -> [Self] {
+        var seen = Set<String>()
+        return terms.compactMap { candidate in
+            guard let heard = try? Vocabulary().validated(.init(term: candidate.heard)).term else { return nil }
+            let spelling = candidate.suggestedSpelling
+            let context = [spelling == nil ? candidate.suggestion : nil, candidate.explanation]
+                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }.joined(separator: "\n")
+            guard spelling != heard, spelling != nil || !context.isEmpty else { return nil }
+            let term = Self(heard: heard, suggestion: spelling ?? "", explanation: context.isEmpty ? nil : context)
+            guard term.changes(transcript), seen.insert(heard.lowercased()).inserted else { return nil }
+            return term
+        }
     }
 }
 
@@ -155,8 +185,4 @@ public struct SummaryTemplate: Sendable, Identifiable, Hashable, Codable {
 
 public protocol MeetingSummarizer: Sendable {
     func summarize(meeting: Meeting, transcript: Transcript, notes: [Note]) async throws -> MeetingSummary
-}
-
-public protocol MeetingTitleGenerator: Sendable {
-    func title(meeting: Meeting, transcript: Transcript) async throws -> String
 }

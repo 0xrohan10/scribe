@@ -39,16 +39,14 @@ struct SummaryView: View {
                             .lineSpacing(5)
                             .accessibilityIdentifier("summary.overview")
                             .padding(.top, -12)
-                            .rise(isShown: revealed, delay: 0.05)
+                        .rise(isShown: revealed, delay: 0.05)
                         Section("Flagged", items: summary.flagged, icon: "star.fill", tint: Theme.flag)
                             .rise(isShown: revealed, delay: 0.1)
                         Section("Decisions", items: summary.decisions, icon: "checkmark.seal")
                             .rise(isShown: revealed, delay: 0.15)
                         Section(
                             "Action items",
-                            items: summary.actionItems.map { item in
-                                [item.owner.map { "\($0): " }, item.task, item.due.map { " (due \($0))" }].compactMap { $0 }.joined()
-                            },
+                            items: summary.actionLabels,
                             icon: "checklist"
                         )
                         .rise(isShown: revealed, delay: 0.2)
@@ -83,6 +81,14 @@ struct SummaryView: View {
         }
         .onChange(of: isLoading, initial: true) { _, loading in
             if loading { revealed = false }
+        }
+    }
+}
+
+extension MeetingSummary {
+    var actionLabels: [String] {
+        actionItems.map { item in
+            [item.owner.map { "\($0): " }, item.task, item.due.map { " (due \($0))" }].compactMap { $0 }.joined()
         }
     }
 }
@@ -135,28 +141,57 @@ private struct UncertainTermsSection: View {
                     Image(systemName: "ear.trianglebadge.exclamationmark").foregroundStyle(Theme.secondary)
                 }
                 ForEach(terms, id: \.self) { term in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\"\(term.heard)\"").foregroundStyle(Theme.secondary)
-                        Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
-                        Text(term.suggestion)
-                        Spacer()
-                        if let fix {
-                            Button("Fix") { fix(term) }
-                                .buttonStyle(QuietButtonStyle())
-                                .help("Replace \"\(term.heard)\" with \"\(term.suggestion)\" in this transcript and save the correction to your vocabulary")
-                        }
-                        if let dismiss {
-                            Button("Dismiss", systemImage: "xmark") { dismiss(term) }
-                                .labelStyle(.iconOnly)
-                                .buttonStyle(.borderless)
-                                .foregroundStyle(Theme.secondary)
-                        }
-                    }
-                    .font(.system(size: 14))
-                    .transition(.opacity)
+                    CorrectionRow(term: term, fix: fix, dismiss: dismiss)
+                        .transition(.opacity)
+                }
+                if fix != nil {
+                    Text("Fix replaces all matches in this transcript and saves the spelling to your vocabulary.")
+                        .font(.caption).foregroundStyle(Theme.secondary)
                 }
             }
             .motion(Motion.quick, value: terms)
         }
+    }
+}
+
+struct CorrectionRow: View {
+    let term: UncertainTerm
+    let fix: ((UncertainTerm) -> Void)?
+    let dismiss: ((UncertainTerm) -> Void)?
+    @State private var edit: String?
+
+    private var correction: UncertainTerm? {
+        var vocabulary = Vocabulary()
+        guard let entry = try? vocabulary.learn(edit ?? term.suggestion, heardAs: term.heard) else { return nil }
+        return UncertainTerm(heard: term.heard, suggestion: entry.term)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("“\(term.heard)”").foregroundStyle(Theme.secondary)
+                if let fix {
+                    Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                    TextField("Enter replacement", text: Binding(get: { edit ?? term.suggestion }, set: { edit = $0 }))
+                        .accessibilityLabel("Replacement for \(term.heard)")
+                    Button("Fix") { if let correction { fix(correction) } }
+                        .buttonStyle(QuietButtonStyle())
+                        .disabled(correction == nil)
+                } else {
+                    Text(term.suggestion)
+                    Spacer()
+                }
+                if let dismiss {
+                    Button("Dismiss", systemImage: "xmark") { dismiss(term) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(Theme.secondary)
+                }
+            }
+            if let explanation = term.explanation {
+                Text(explanation).font(.callout).foregroundStyle(Theme.secondary)
+            }
+        }
+        .font(.system(size: 14))
     }
 }

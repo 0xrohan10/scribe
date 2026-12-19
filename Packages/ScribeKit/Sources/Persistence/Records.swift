@@ -13,16 +13,18 @@ struct MeetingRecord: Codable, FetchableRecord, PersistableRecord {
     var templateID: String
     var micAudioPath: String?
     var systemAudioPath: String?
+    var guestCoverageIssueAt: Date?
 
     init(_ m: Meeting) {
         (id, title, app, startedAt, endedAt, templateID, micAudioPath, systemAudioPath) =
             (m.id, m.title, m.app, m.startedAt, m.endedAt, m.templateID, m.micAudioPath, m.systemAudioPath)
+        guestCoverageIssueAt = m.guestCoverageIssueAt
     }
 
     var model: Meeting {
         Meeting(
             id: id, title: title, app: app, startedAt: startedAt, endedAt: endedAt, templateID: templateID,
-            micAudioPath: micAudioPath, systemAudioPath: systemAudioPath)
+            micAudioPath: micAudioPath, systemAudioPath: systemAudioPath, guestCoverageIssueAt: guestCoverageIssueAt)
     }
 }
 
@@ -32,6 +34,8 @@ struct SegmentRecord: Codable, FetchableRecord, PersistableRecord {
     var id: UUID
     var meetingID: UUID
     var speaker: Speaker
+    var speakerID: String?
+    var speakerName: String?
     var text: String
     var start: Double
     var end: Double
@@ -39,10 +43,13 @@ struct SegmentRecord: Codable, FetchableRecord, PersistableRecord {
 
     init(_ s: TranscriptSegment, meetingID: UUID) {
         (id, self.meetingID, speaker, text, start, end, isFinal) = (s.id, meetingID, s.speaker, s.text, s.start, s.end, s.isFinal)
+        speakerID = s.speakerID
+        speakerName = s.speakerName
     }
 
     var model: TranscriptSegment {
-        TranscriptSegment(id: id, speaker: speaker, text: text, start: start, end: end, isFinal: isFinal)
+        TranscriptSegment(id: id, speaker: speaker, text: text, start: start, end: end, isFinal: isFinal,
+                          speakerID: speakerID, speakerName: speakerName)
     }
 }
 

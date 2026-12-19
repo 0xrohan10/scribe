@@ -4,7 +4,6 @@ import SwiftUI
 
 struct TranscriptView: View {
     let vm: MeetingViewModel
-    @State private var followLive = true
 
     /// What was said around the focused note.
     private var anchored: Set<UUID> {
@@ -18,7 +17,7 @@ struct TranscriptView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if vm.transcript.isEmpty {
-                        Text(vm.isRecording ? "Listening…" : "No transcript.")
+                        Text("No transcript.")
                             .font(.system(size: 15))
                             .foregroundStyle(Theme.secondary)
                             .padding(.top, 60)
@@ -28,7 +27,6 @@ struct TranscriptView: View {
                     ForEach(vm.transcript.segments) { segment in
                         SegmentRow(segment: segment, isAnchored: highlighted.contains(segment.id)).id(segment.id).transition(.rise)
                     }
-                    Color.clear.frame(height: 1).id("bottom")
                 }
                 .frame(maxWidth: 720)
                 .padding(.horizontal, 28)
@@ -38,31 +36,11 @@ struct TranscriptView: View {
                 .motion(value: highlighted)
             }
             .accessibilityIdentifier("transcript")
-            .onChange(of: vm.transcript.segments.last?.text) {
-                if followLive, vm.isRecording { proxy.scrollTo("bottom", anchor: .bottom) }
-            }
-            .onChange(of: vm.focusedNote) { _, note in
+            .onChange(of: vm.focusedNote, initial: true) { _, note in
                 guard let note else { return }
-                followLive = false
                 let target = NoteAnchoring.context(for: note, in: vm.transcript).first
                     ?? vm.transcript.segments.last { $0.start <= note.timestamp } ?? vm.transcript.segments.first
                 if let target { withAnimation { proxy.scrollTo(target.id, anchor: .center) } }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                // Animated here rather than on the scroll view, so jumping back to live stays instant.
-                ZStack {
-                    if !followLive, vm.isRecording {
-                        Button("Follow live", systemImage: "arrow.down") {
-                            followLive = true
-                            vm.focusedNote = nil
-                            proxy.scrollTo("bottom", anchor: .bottom)
-                        }
-                        .buttonStyle(QuietButtonStyle())
-                        .padding(12)
-                        .transition(.rise)
-                    }
-                }
-                .motion(Motion.quick, value: !followLive && vm.isRecording)
             }
         }
     }
@@ -77,7 +55,7 @@ private struct SegmentRow: View {
 
     var body: some View {
         VStack(alignment: isMe ? .trailing : .leading, spacing: 4) {
-            Text("\(isMe ? "Me" : "Them") · \(segment.start.clockString)")
+            Text("\(segment.speakerName ?? (isMe ? "Me" : "Them")) · \(segment.start.clockString)")
                 .font(.system(size: 11).monospacedDigit())
                 .foregroundStyle(Theme.tertiary)
             Text(segment.text)

@@ -47,8 +47,7 @@ struct LibraryView: View {
 
     private func card(_ entry: LibraryEntry) -> some View {
         MeetingCard(
-            entry: entry, folder: library.folder(id: entry.folderID), showsFolder: library.selection == .all,
-            isLive: app.current?.id == entry.id && app.isRecording
+            entry: entry, folder: library.folder(id: entry.folderID), showsFolder: library.selection == .all
         ) {
             app.openPast(entry.meeting)
         }
@@ -96,13 +95,13 @@ private struct Greeting: View {
                 .rise(isShown: appeared)
             Text(greeting).font(Theme.serif(34))
                 .rise(isShown: appeared, delay: 0.06)
-            Text("Record a meeting and Scribe keeps the transcript, your notes and a summary, all on this Mac.")
+            Text(app.settings.hexImportEnabledSince == nil ? "Turn on Hex import in Settings to add new meetings to your library." : "New meetings appear here after they finish in Hex.")
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 380)
                 .rise(isShown: appeared, delay: 0.12)
-            Button("Start recording", systemImage: "record.circle") { app.startMeeting() }
+            Button("Import settings", systemImage: "gearshape") { app.showSettings() }
                 .buttonStyle(CapsuleButtonStyle())
                 .padding(.top, 6)
                 .rise(isShown: appeared, delay: 0.18)
@@ -125,7 +124,6 @@ private struct MeetingCard: View {
     let entry: LibraryEntry
     let folder: Folder?
     let showsFolder: Bool
-    let isLive: Bool
     let open: () -> Void
     @State private var isHovered = false
 
@@ -133,7 +131,6 @@ private struct MeetingCard: View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    if isLive { RecordingDot() }
                     Text(entry.meeting.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
                     Spacer()
                     if showsFolder, let folder {

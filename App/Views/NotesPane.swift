@@ -42,7 +42,7 @@ struct NotesList: View {
         .accessibilityIdentifier("notes")
         .overlay {
             if vm.notes.isEmpty {
-                Text(vm.isLive ? "Notes are stamped with the moment you start typing them. Start with ! to flag one for the summary." : "No notes.")
+                Text("No notes.")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.secondary)
                     .multilineTextAlignment(.center)
@@ -91,6 +91,8 @@ private struct NoteRow: View {
     let note: Note
     let vm: MeetingViewModel
     @State private var isHovered = false
+    @State private var isEditing = false
+    @State private var editedText = ""
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -123,7 +125,21 @@ private struct NoteRow: View {
         // In step with the transcript's highlight of the same moment.
         .motion(value: vm.focusedNote?.id == note.id)
         .contextMenu {
+            Button("Edit…") {
+                editedText = note.text
+                isEditing = true
+            }
             Button("Delete", role: .destructive) { Task { await vm.delete(note) } }
+        }
+        .alert("Edit note", isPresented: $isEditing) {
+            TextField("Note", text: $editedText)
+            Button("Save") {
+                var updated = note
+                updated.text = editedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                Task { await vm.update(updated) }
+            }
+            .disabled(editedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Cancel", role: .cancel) {}
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notes.row")

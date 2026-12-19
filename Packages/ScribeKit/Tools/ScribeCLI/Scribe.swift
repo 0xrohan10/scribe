@@ -4,8 +4,8 @@ import Foundation
 @main
 struct Scribe: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        abstract: "Dev debugging for Scribe. No microphone, system audio or network unless a command says so.",
-        subcommands: [Demo.self, DB.self, Gate.self, UI.self])
+        abstract: "Inspect saved meetings, test the search gate, and drive the Scribe UI.",
+        subcommands: [DB.self, Gate.self, UI.self])
 
     static func main() async {
         // Line-buffer stdout so events show up as they happen when piped (e.g. through `tee`).

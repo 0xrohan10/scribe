@@ -155,8 +155,11 @@ import Testing
         let meeting = Meeting(title: "Old meeting"), malformed = Meeting(title: "Malformed summary")
         let summary = MeetingSummary(meetingID: meeting.id, templateID: "general", overview: "Plan", actionItems: [.init(task: "Send proposal")])
         try await queue.write { db in
-            try MeetingRecord(meeting).insert(db)
-            try MeetingRecord(malformed).insert(db)
+            for old in [meeting, malformed] {
+                try db.execute(
+                    sql: "INSERT INTO meeting (id, title, startedAt, templateID) VALUES (?, ?, ?, ?)",
+                    arguments: [old.id, old.title, old.startedAt, old.templateID])
+            }
             try SummaryRecord(meetingID: meeting.id, payload: summary, createdAt: summary.createdAt).insert(db)
             try db.execute(sql: "INSERT INTO summary (meetingID, payload, createdAt) VALUES (?, ?, ?)", arguments: [malformed.id, "not-json", Date.now])
         }

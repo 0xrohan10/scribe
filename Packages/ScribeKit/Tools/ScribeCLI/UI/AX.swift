@@ -30,7 +30,7 @@ struct Element {
         return children.flatMap { [$0] + $0.descendants(maxDepth: maxDepth - 1) }
     }
 
-    /// Matches an identifier (`notes.add`), a title (`Start Recording`) or an accessibility label.
+    /// Matches an identifier (`notes.add`), a title (`Open Scribe`) or an accessibility label.
     func matches(_ query: String) -> Bool {
         identifier == query || title == query || label == query
     }

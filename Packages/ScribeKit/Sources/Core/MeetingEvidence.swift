@@ -17,15 +17,18 @@ public struct MeetingEvidence: Sendable, Equatable, Identifiable {
     public let kind: Kind
     public var text: String
     public let timestamp: TimeInterval?
+    public let speakerLabel: String?
     public let owner: String?
     public let due: String?
 
-    public init(id: String, meeting: Meeting, kind: Kind, text: String, timestamp: TimeInterval? = nil, owner: String? = nil, due: String? = nil) {
+    public init(id: String, meeting: Meeting, kind: Kind, text: String, timestamp: TimeInterval? = nil,
+                speakerLabel: String? = nil, owner: String? = nil, due: String? = nil) {
         self.id = id
         self.meeting = meeting
         self.kind = kind
         self.text = text
         self.timestamp = timestamp
+        self.speakerLabel = speakerLabel
         self.owner = owner
         self.due = due
     }

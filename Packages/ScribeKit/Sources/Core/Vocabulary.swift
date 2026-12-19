@@ -87,20 +87,29 @@ public struct Vocabulary: Sendable, Equatable, Codable {
     /// Applies the corrections: whole words, any case, longest phrase first. Possessives follow ("Rowan's" → "Rohan's");
     /// contractions don't ("don't" is left alone by a "don" rule).
     public func correct(_ text: String) -> String {
+        makeCorrection()(text)
+    }
+
+    /// Compile the rules once for a batch of transcript segments.
+    func makeCorrection() -> (String) -> String {
         let lookup = Dictionary(entries.compactMap { e in e.heardAs.map { (Self.key($0), e.term) } }, uniquingKeysWith: { _, last in last })
-        guard !lookup.isEmpty else { return text }
+        guard !lookup.isEmpty else { return { $0 } }
         let alternatives = lookup.keys.sorted { $0.count > $1.count }.map {
             $0.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: #"\s+"#)
         }
         let pattern = #"(?<![\p{L}\p{N}])(?:"# + alternatives.joined(separator: "|") + #")(?![\p{L}\p{N}]|['’](?!s(?![\p{L}\p{N}]))\p{L})"#
         // NSRegularExpression because Swift's Regex has no lookbehind. Every alternative is escaped, so this can't throw.
         let regex = try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
-        let result = NSMutableString(string: text)
-        // Back to front, so earlier ranges stay valid.
-        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
-            if let term = lookup[Self.key(result.substring(with: match.range))] { result.replaceCharacters(in: match.range, with: term) }
+        return { text in
+            let matches = regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            guard !matches.isEmpty else { return text }
+            let result = NSMutableString(string: text)
+            // Back to front, so earlier ranges stay valid.
+            for match in matches.reversed() {
+                if let term = lookup[Self.key(result.substring(with: match.range))] { result.replaceCharacters(in: match.range, with: term) }
+            }
+            return result as String
         }
-        return result as String
     }
 
     private static func key(_ phrase: String) -> String {

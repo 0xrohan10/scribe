@@ -3,46 +3,53 @@ import Foundation
 public enum Speaker: String, Sendable, Codable, Hashable {
     case me
     case them
+
+    public func label(name: String?) -> String {
+        let role = self == .me ? "Me" : "Them"
+        guard let name else { return role }
+        let separators = CharacterSet.controlCharacters.union(.newlines)
+        let label = name.components(separatedBy: separators)
+            .filter { !$0.isEmpty }.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return label.isEmpty ? role : "\(role) (\(label))"
+    }
 }
 
 public struct TranscriptSegment: Sendable, Identifiable, Hashable, Codable {
     public let id: UUID
     public var speaker: Speaker
+    public var speakerID: String?
+    public var speakerName: String?
     public var text: String
-    /// Seconds on the session clock.
+    /// Seconds from the start of the meeting.
     public var start: TimeInterval
     public var end: TimeInterval
     /// Partial segments are re-emitted with the same `id` until a final one replaces them.
     public var isFinal: Bool
 
-    public init(id: UUID = UUID(), speaker: Speaker, text: String, start: TimeInterval, end: TimeInterval, isFinal: Bool) {
+    public init(id: UUID = UUID(), speaker: Speaker, text: String, start: TimeInterval, end: TimeInterval, isFinal: Bool,
+                speakerID: String? = nil, speakerName: String? = nil) {
         self.id = id
         self.speaker = speaker
+        self.speakerID = speakerID
+        self.speakerName = speakerName
         self.text = text
         self.start = start
         self.end = end
         self.isFinal = isFinal
     }
+
+    public var speakerLabel: String { speaker.label(name: speakerName) }
 }
 
-public protocol TranscriptionProvider: Sendable {
-    var id: String { get }
-    /// `audio` carries a single source; segments should take their speaker from `chunk.source.speaker`.
-    func transcribe(_ audio: AsyncStream<AudioChunk>) -> AsyncThrowingStream<TranscriptSegment, Error>
-    /// Loads whatever `transcribe` needs (e.g. a local model) so the first meeting doesn't wait on it.
-    func prepare() async throws
-}
-
-extension TranscriptionProvider {
-    public func prepare() async throws {}
-}
-
-/// The live transcript: segments ordered by start time, partials replaced in place by id.
+/// Meeting transcript: segments ordered by start time, partials replaced in place by id.
 public struct Transcript: Sendable, Equatable {
     public private(set) var segments: [TranscriptSegment] = []
 
     public init(segments: [TranscriptSegment] = []) {
-        segments.forEach { upsert($0) }
+        // Keep the last revision of each ID. Stable sorting preserves arrival order for ties.
+        var seen = Set<UUID>(minimumCapacity: segments.count)
+        let latest = segments.reversed().filter { seen.insert($0.id).inserted }
+        self.segments = latest.reversed().sorted { $0.start < $1.start }
     }
 
     public mutating func upsert(_ segment: TranscriptSegment) {
@@ -53,16 +60,12 @@ public struct Transcript: Sendable, Equatable {
         segments.insert(segment, at: insertAt)
     }
 
-    /// Removes a provisional segment when later audio identifies it as speaker echo.
-    public mutating func remove(id: UUID) {
-        segments.removeAll { $0.id == id }
-    }
-
     /// Rewrites every segment with `vocabulary`'s corrections and returns the ones that changed.
     public mutating func correct(with vocabulary: Vocabulary) -> [TranscriptSegment] {
+        let correct = vocabulary.makeCorrection()
         var changed: [TranscriptSegment] = []
         for i in segments.indices {
-            let text = vocabulary.correct(segments[i].text)
+            let text = correct(segments[i].text)
             guard text != segments[i].text else { continue }
             segments[i].text = text
             changed.append(segments[i])
@@ -82,7 +85,7 @@ public struct Transcript: Sendable, Equatable {
     public func formatted(_ subset: [TranscriptSegment]? = nil) -> String {
         (subset ?? segments)
             .filter { !$0.text.isEmpty }
-            .map { "[\($0.start.clockString)] \($0.speaker == .me ? "Me" : "Them"): \($0.text)" }
+            .map { "[\($0.start.clockString)] \($0.speakerLabel): \($0.text)" }
             .joined(separator: "\n")
     }
 }

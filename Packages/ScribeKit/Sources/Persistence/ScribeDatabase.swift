@@ -73,7 +73,7 @@ public final class ScribeDatabase: Sendable {
                 t.column("name", .text).notNull().unique().collate(.nocase)
                 t.column("createdAt", .datetime).notNull()
             }
-            // Not part of MeetingRecord, so the session's re-saves of a meeting never touch it.
+            // Not part of MeetingRecord, so saving meeting metadata never touches it.
             try db.alter(table: "meeting") { t in
                 t.add(column: "folderID", .blob).references("folder", onDelete: .setNull)
             }
@@ -104,6 +104,25 @@ public final class ScribeDatabase: Sendable {
             // A malformed old summary must not prevent the database from opening.
             for row in try Row.fetchAll(db, sql: "SELECT * FROM summary") {
                 if let summary = try? SummaryRecord(row: row).payload { try importTodos(from: summary, in: db) }
+            }
+        }
+        migrator.registerMigration("v4-guest-coverage") { db in
+            try db.alter(table: "meeting") { t in
+                t.add(column: "guestCoverageIssueAt", .datetime)
+            }
+        }
+        migrator.registerMigration("v5-hex-meeting-import") { db in
+            try db.create(table: "hexImportCursor") { t in
+                t.primaryKey("enabledSince", .integer)
+                t.column("cursor", .integer).notNull()
+            }
+            try db.create(table: "hexMeetingReceipt") { t in
+                t.primaryKey("sourceID", .text)
+                t.column("meetingID", .blob).references("meeting", onDelete: .setNull)
+            }
+            try db.alter(table: "segment") { t in
+                t.add(column: "speakerID", .text)
+                t.add(column: "speakerName", .text)
             }
         }
         return migrator

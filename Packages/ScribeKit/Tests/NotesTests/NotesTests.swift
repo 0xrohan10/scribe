@@ -25,7 +25,7 @@ private actor NoteStore: NoteRepository {
 
     @Test func commitUsesAnchorAndBangFlags() async throws {
         let store = NoteStore()
-        let notes = NotesController(meetingID: UUID(), clock: SessionClock(), repository: store)
+        let notes = NotesController(meetingID: UUID(), repository: store)
         var draft = NoteDraft()
         draft.update("! budget not approved", now: 42)
 
@@ -38,7 +38,7 @@ private actor NoteStore: NoteRepository {
     }
 
     @Test func notesStaySortedByTimestamp() async throws {
-        let notes = NotesController(meetingID: UUID(), clock: SessionClock(), repository: NoteStore())
+        let notes = NotesController(meetingID: UUID(), repository: NoteStore())
         for (t, text) in [(30.0, "b"), (10.0, "a"), (50.0, "c")] {
             var d = NoteDraft()
             d.update(text, now: t)

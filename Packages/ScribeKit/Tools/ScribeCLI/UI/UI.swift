@@ -5,17 +5,16 @@ import Foundation
 struct UI: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "ui",
-        abstract: "Drive the real app UI through the Accessibility API, against fake audio, transcription and LLM.",
+        abstract: "Drive the app UI through the Accessibility API with a test database and a synthetic LLM.",
         discussion: """
-            `launch` starts a Debug Scribe.app with --ui-testing, so recording needs no permissions or network and its \
-            database lives in \(UISession.dir.path)/scribe.sqlite (see `scribe db`). The other commands act on that \
-            instance. Queries match an accessibility identifier (notes.add), a title (Start Recording) or a label.
+            `launch` starts a Debug Scribe.app with --ui-testing. Its database lives in \
+            \(UISession.dir.path)/scribe.sqlite (see `scribe db`). The other commands act on that instance. \
+            Queries match an accessibility identifier, a title or a label.
 
             The terminal needs Accessibility access; `screenshot` also needs Screen Recording.
 
-              scribe ui launch && scribe ui menu "Start Recording" && scribe ui wait meeting.state --contains Recording
-              scribe ui type notes.draft "! billing is the main risk" && scribe ui press notes.add
-              scribe ui tree meeting
+              scribe ui launch && scribe ui menu "Open Scribe"
+              scribe ui tree
             """,
         subcommands: [UIDemo.self, Launch.self, Quit.self, Tree.self, Read.self, Wait.self, Press.self, TypeText.self, MenuItem.self, Screenshot.self])
 }
