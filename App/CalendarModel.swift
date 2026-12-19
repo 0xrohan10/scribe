@@ -10,6 +10,7 @@ final class CalendarModel {
         var account: GoogleCalendarAccount
         var calendars: [GoogleCalendarListEntry]
         var selectedIDs: Set<String>
+        var transcriptLinks: [String: UUID]?
         var id: String { account.id }
     }
 
@@ -21,6 +22,7 @@ final class CalendarModel {
     private(set) var connections: [Connection]
     private(set) var clientID: String
     private(set) var events: [GoogleCalendarEvent] = []
+    var showingRecent = false
     private(set) var isBusy = false
     private(set) var isConnecting = false
     private(set) var accountErrors: [String: String] = [:]
@@ -45,20 +47,30 @@ final class CalendarModel {
 
     func saveConfiguration(clientID: String, clientSecret: String) throws {
         guard connections.isEmpty, !isBusy else { return }
-        try secrets.setSecret(clientSecret.isEmpty ? nil : clientSecret, for: Self.clientSecretKey)
-        self.clientID = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = clientSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty else { throw GoogleCalendarError.invalidConfiguration }
+        guard !secret.isEmpty else { throw GoogleCalendarError.missingClientSecret }
+        try secrets.setSecret(secret, for: Self.clientSecretKey)
+        self.clientID = id
+        lastError = nil
         persist()
     }
 
     func connect() {
         guard !isBusy, !clientID.isEmpty else { return }
+        let secret = clientSecret
+        guard !secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            lastError = GoogleCalendarError.missingClientSecret.localizedDescription
+            return
+        }
+        let client = GoogleCalendarClient(clientID: clientID, clientSecret: secret)
         isBusy = true
         isConnecting = true
         lastError = nil
         connectionTask = Task {
             defer { isBusy = false; isConnecting = false; connectionTask = nil }
             do {
-                let client = makeClient()
                 let credential = try await client.authorize()
                 try Task.checkCancellation()
                 let token = try await client.refresh(refreshToken: credential.refreshToken)
@@ -70,7 +82,8 @@ final class CalendarModel {
                 let selection = existing?.selectedIDs ?? Set(calendars.filter(\.primary).map(\.id))
                 connections.removeAll { $0.id == credential.account.id }
                 connections.append(Connection(account: credential.account, calendars: calendars,
-                                              selectedIDs: selection.intersection(calendars.map(\.id))))
+                                              selectedIDs: selection.intersection(calendars.map(\.id)),
+                                              transcriptLinks: existing?.transcriptLinks))
                 persist()
                 await loadEvents()
             } catch is CancellationError {
@@ -113,6 +126,30 @@ final class CalendarModel {
         connections.first { $0.id == event.accountID }?.calendars.first { $0.id == event.calendarID }?.summary ?? "Calendar"
     }
 
+    func visibleEvents(at now: Date) -> [GoogleCalendarEvent] {
+        if showingRecent { return events.reversed().filter { $0.end <= now } }
+        return events.filter { $0.end > now }
+    }
+
+    func linkedMeetingID(for event: GoogleCalendarEvent) -> UUID? {
+        connections.first { $0.id == event.accountID }?.transcriptLinks?[event.id]
+    }
+
+    func linkTranscript(_ meetingID: UUID?, to event: GoogleCalendarEvent) {
+        guard let index = connections.firstIndex(where: { $0.id == event.accountID }) else { return }
+        var links = connections[index].transcriptLinks ?? [:]
+        links[event.id] = meetingID
+        connections[index].transcriptLinks = links
+        persist()
+    }
+
+    func removeTranscriptLinks(to meetingID: UUID) {
+        for index in connections.indices {
+            connections[index].transcriptLinks = connections[index].transcriptLinks?.filter { $0.value != meetingID }
+        }
+        persist()
+    }
+
     func accountEmail(for event: GoogleCalendarEvent) -> String {
         connections.first { $0.id == event.accountID }?.account.email ?? ""
     }
@@ -120,9 +157,11 @@ final class CalendarModel {
     private func loadEvents() async {
         var loaded: [GoogleCalendarEvent] = []
         var errors: [String: String] = [:]
-        let from = Date.now
-        let to = from.addingTimeInterval(7 * 24 * 60 * 60)
-        let client = makeClient()
+        let now = Date.now
+        let week: TimeInterval = 7 * 24 * 60 * 60
+        let from = now.addingTimeInterval(-week)
+        let to = now.addingTimeInterval(week)
+        let client = GoogleCalendarClient(clientID: clientID, clientSecret: clientSecret)
         for index in connections.indices {
             let connection = connections[index]
             do {
@@ -155,11 +194,6 @@ final class CalendarModel {
         accountErrors = errors
         lastRefresh = .now
         persist()
-    }
-
-    private func makeClient() -> GoogleCalendarClient {
-        let secret = clientSecret
-        return GoogleCalendarClient(clientID: clientID, clientSecret: secret.isEmpty ? nil : secret)
     }
 
     private func tokenKey(_ id: String) -> String { "googleCalendar.refreshToken.\(id)" }

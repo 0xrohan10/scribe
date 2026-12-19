@@ -18,13 +18,15 @@ public struct LibraryEntry: Sendable, Identifiable, Hashable {
     public var meeting: Meeting
     public var folderID: UUID?
     public var tags: [String]
+    public var hasTranscript: Bool
 
     public var id: UUID { meeting.id }
 
-    public init(meeting: Meeting, folderID: UUID? = nil, tags: [String] = []) {
+    public init(meeting: Meeting, folderID: UUID? = nil, tags: [String] = [], hasTranscript: Bool = false) {
         self.meeting = meeting
         self.folderID = folderID
         self.tags = tags
+        self.hasTranscript = hasTranscript
     }
 }
 

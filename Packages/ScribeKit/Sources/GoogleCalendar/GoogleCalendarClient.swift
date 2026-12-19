@@ -12,17 +12,15 @@ public struct GoogleCalendarClient: Sendable {
 
     // Internal injection keeps the public API independent of the HTTP test transport.
     init(clientID: String, clientSecret: String? = nil, session: URLSession) {
-        self.clientID = clientID
-        self.clientSecret = clientSecret
+        self.clientID = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.clientSecret = clientSecret?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.session = session
     }
 
     @MainActor
     public func authorize() async throws -> GoogleCalendarCredential {
         try Task.checkCancellation()
-        guard !clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw GoogleCalendarError.invalidConfiguration
-        }
+        _ = try desktopClientSecret()
         let receiver = try OAuthLoopback()
         defer { receiver.stop() }
         let codeAndRedirect = try await withThrowingTaskGroup(of: (String, String).self) { group in
@@ -153,15 +151,25 @@ public struct GoogleCalendarClient: Sendable {
         return try await send(request)
     }
 
+    private func desktopClientSecret() throws -> String {
+        guard !clientID.isEmpty else { throw GoogleCalendarError.invalidConfiguration }
+        guard let clientSecret, !clientSecret.isEmpty else { throw GoogleCalendarError.missingClientSecret }
+        return clientSecret
+    }
+
     private func tokenRequest(_ fields: [String: String]) async throws -> TokenResponse {
         var fields = fields
         fields["client_id"] = clientID
-        if let clientSecret, !clientSecret.isEmpty { fields["client_secret"] = clientSecret }
+        fields["client_secret"] = try desktopClientSecret()
         var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.httpBody = GoogleOAuth.formBody(fields)
-        let token: TokenResponse = try await send(request)
+        let token: TokenResponse
+        do { token = try await send(request) }
+        catch GoogleCalendarError.httpStatus(let status) {
+            throw GoogleCalendarError.tokenRequestFailed(status)
+        }
         guard !token.accessToken.isEmpty else { throw GoogleCalendarError.invalidResponse }
         return token
     }

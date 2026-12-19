@@ -47,17 +47,28 @@ enum CalendarUICheck {
         guard !connect.isEnabled else { throw CheckError("Calendar configuration leaked from an earlier UI-test launch.") }
         let field = try await wait("Desktop client ID setup field") { find("calendars.clientID") }
         try root.set(kAXFrontmostAttribute, kCFBooleanTrue)
-        try field.set(kAXFocusedAttribute, kCFBooleanTrue)
-        for scalar in "ui-test.apps.googleusercontent.com".utf16 {
-            for keyDown in [true, false] {
-                guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: keyDown) else {
-                    throw CheckError("Could not create a keyboard event.")
+        func type(_ text: String, into field: Element) async throws {
+            try field.set(kAXFocusedAttribute, kCFBooleanTrue)
+            for scalar in text.utf16 {
+                for keyDown in [true, false] {
+                    guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: keyDown) else {
+                        throw CheckError("Could not create a keyboard event.")
+                    }
+                    event.keyboardSetUnicodeString(stringLength: 1, unicodeString: [scalar])
+                    event.postToPid(process.processIdentifier)
                 }
-                event.keyboardSetUnicodeString(stringLength: 1, unicodeString: [scalar])
-                event.postToPid(process.processIdentifier)
+                try await Task.sleep(for: .milliseconds(8))
             }
-            try await Task.sleep(for: .milliseconds(8))
         }
+        try await type("ui-test.apps.googleusercontent.com", into: field)
+        _ = try await wait("complete synthetic client ID before changing focus") {
+            field.attribute(kAXValueAttribute) as String? == "ui-test.apps.googleusercontent.com" ? true : nil
+        }
+        guard find("Save configuration")?.isEnabled == false, !connect.isEnabled else {
+            throw CheckError("An ID alone must not enable setup.")
+        }
+        let secret = try await wait("Desktop client secret field") { find("calendars.clientSecret") }
+        try await type("ui-test-fixture", into: secret)
         let save = try await wait("enabled Save configuration button") {
             find("Save configuration").flatMap { $0.isEnabled ? $0 : nil }
         }
@@ -70,11 +81,20 @@ enum CalendarUICheck {
         try upcoming.press()
         let refresh = try await wait("Upcoming refresh button") { find("calendars.refresh") }
         guard !refresh.isEnabled else { throw CheckError("Refresh is enabled without a connected account.") }
+        let recent = try await wait("Recent calendar tab") {
+            elements().first { $0.matches("Recent") && $0.attribute(kAXRoleAttribute) as String? == kAXButtonRole }
+        }
+        try recent.press()
+        _ = try await wait("Recent meetings page") {
+            elements().first {
+                $0.attribute(kAXRoleAttribute) as String? == kAXStaticTextRole &&
+                    $0.attribute(kAXValueAttribute) as String? == "Recent meetings"
+            }
+        }
         let calendarSettings = try await wait("Calendar settings link") { find("Calendar settings") }
         try calendarSettings.press()
-        let restoredField = try await wait("saved Desktop client ID") { find("calendars.clientID") }
-        guard restoredField.attribute(kAXValueAttribute) as String? == "ui-test.apps.googleusercontent.com" else {
-            throw CheckError("Calendar configuration was lost when changing pages.")
+        _ = try await wait("saved Desktop client ID after changing pages") {
+            find("calendars.clientID")?.attribute(kAXValueAttribute) as String? == "ui-test.apps.googleusercontent.com" ? true : nil
         }
         print("PASS: clean test preferences, OAuth setup, configuration save, Upcoming empty state, and Settings navigation.")
     }

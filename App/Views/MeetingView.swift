@@ -6,7 +6,6 @@ import SwiftUI
 struct MeetingView: View {
     @Bindable var vm: MeetingViewModel
     let app: AppModel
-    @State private var showSummary = true
     @State private var showPanel = true
     @State private var newTodo: TodoItem?
 
@@ -42,10 +41,10 @@ struct MeetingView: View {
         .motion(value: showPanel)
         .motion(Motion.quick, value: vm.warnings)
         .onChange(of: vm.focusedNote?.id) {
-            if vm.focusedNote != nil { showSummary = false }
+            if vm.focusedNote != nil { vm.showSummary = false }
         }
-        .onChange(of: showSummary) {
-            if showSummary { vm.focusedNote = nil }
+        .onChange(of: vm.showSummary) {
+            if vm.showSummary { vm.focusedNote = nil }
         }
         .sheet(item: $newTodo) { TodoEditor(item: $0, model: app.todos) }
     }
@@ -152,13 +151,13 @@ struct MeetingView: View {
     private var centerColumn: some View {
         VStack(spacing: 0) {
             if hasSummary {
-                PillTabs(selection: $showSummary, options: [(true, "Summary"), (false, "Transcript")])
+                PillTabs(selection: $vm.showSummary, options: [(true, "Summary"), (false, "Transcript")])
                     .accessibilityIdentifier("meeting.pane")
                     .padding(.top, 14)
                     .transition(.rise)
             }
             ZStack {
-                if hasSummary && showSummary {
+                if hasSummary && vm.showSummary {
                     SummaryView(
                         app: app, meeting: vm.meeting, transcript: vm.transcript,
                         summary: vm.summary, isLoading: vm.isRegenerating,
@@ -183,7 +182,7 @@ struct MeetingView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .motion(value: [hasSummary, showSummary])
+        .motion(value: [hasSummary, vm.showSummary])
     }
 }
 

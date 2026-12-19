@@ -66,7 +66,13 @@ Check **Possibly misheard** in the summary, or ask for a correction in chat. Rev
 
 Choose **Settings ▸ Google Calendar** to connect Google accounts. Select the calendars to show for each account. **Upcoming** shows timed events for the next seven days, including meetings in progress. All-day events, cancelled events, and events you declined are not shown. Times use your Mac's time zone. The page refreshes when opened and once per minute while open. Use **Refresh** to check again.
 
-Scribe does not change calendar events or match transcripts to an event by guessing from its title or time.
+### Open a transcript from a calendar event
+
+1. Enable **Settings ▸ Hex ▸ Import meetings from Hex** before you start the meeting in Hex. Wait for the completed meeting to appear in the Scribe library.
+2. Choose **Upcoming ▸ Recent** for events that ended in the past seven days. If the scheduled event is still in progress, use **Upcoming**.
+3. Choose **Link transcript…** beside the event. Search by the saved meeting title, check the date and time, select the meeting, and choose **Link and open**.
+
+Use **Open transcript** to return to the transcript. The menu beside it lets you change or remove the link. Scribe saves the link locally for that event only. Disconnecting the Google account removes its links and keeps your saved meetings. Scribe does not change Google Calendar or automatically match events by title or time.
 
 ### Set up Google sign-in
 
@@ -75,12 +81,12 @@ This source build needs your own Google OAuth configuration:
 1. In [Google Cloud Console](https://console.cloud.google.com/), create or select a project and enable **Google Calendar API**.
 2. Configure the OAuth consent screen. For an external app in Testing, add the Google accounts you will connect as test users. Add the read-only Calendar list and event scopes (`https://www.googleapis.com/auth/calendar.calendarlist.readonly` and `https://www.googleapis.com/auth/calendar.events.readonly`), plus `openid` and `email`.
 3. Create an OAuth client with application type **Desktop app**. Do not use a Web application client.
-4. In Scribe's calendar settings, enter the client ID and the client secret if Google supplied one. Choose **Save configuration**, then **Add Google account**.
+4. In Scribe's calendar settings, enter both the client ID and client secret from the same Desktop app client. Choose **Save configuration**, then **Add Google account**. If you previously saved only the ID and got HTTP 400 after consent, add the matching secret, save again, and retry sign-in.
 5. Complete sign-in in your browser. Scribe receives the result through a temporary local loopback listener. The primary calendar is selected by default. You can select other calendars or add another account.
 
 Use **Add Google account** to sign in again if access expires. External Google apps in Testing can have refresh tokens that expire after seven days. A distributed app needs its own OAuth consent and verification setup. Disconnect all accounts before changing the OAuth client configuration.
 
-Scribe stores refresh tokens and the optional client secret in Keychain. It stores account emails, calendar names, and selections in local preferences. Upcoming event data stays in memory. **Disconnect** removes that account's local credentials and events. It does not delete saved meetings or revoke the Google grant. To revoke access, remove Scribe in your Google account's third-party connections settings.
+Scribe stores refresh tokens and the client secret in Keychain. It stores account emails, calendar names, and selections in local preferences. Upcoming event data stays in memory. **Disconnect** removes that account's local credentials and events. It does not delete saved meetings or revoke the Google grant. To revoke access, remove Scribe in your Google account's third-party connections settings.
 
 ## Create Linear tickets
 

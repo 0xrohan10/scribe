@@ -24,6 +24,7 @@ import Testing
         let show = try JSONDecoder().decode(HexMeetingShow.self, from: Data(data.utf8))
         #expect(try await db.importHexMeeting(show, expectedID: id))
         let imported = try #require(try await db.library.entries().first { $0.id != first.id })
+        #expect(try await db.library.entries().filter(\.hasTranscript).map(\.id) == [imported.id])
         #expect(imported.folderID == folder.id)
         try await db.library.move(meetingID: imported.id, toFolder: nil)
         #expect(try await !db.importHexMeeting(show, expectedID: id))

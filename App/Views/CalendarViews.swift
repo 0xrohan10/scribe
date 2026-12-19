@@ -1,3 +1,4 @@
+import Core
 import GoogleCalendar
 import SwiftUI
 
@@ -5,7 +6,11 @@ struct CalendarSettingsSection: View {
     @Bindable var model: CalendarModel
     @State private var clientID = ""
     @State private var clientSecret = ""
+    @State private var savedSecret = ""
     @State private var disconnecting: CalendarModel.Connection?
+
+    private var trimmedID: String { clientID.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedSecret: String { clientSecret.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         Section("Google Calendar") {
@@ -15,14 +20,18 @@ struct CalendarSettingsSection: View {
                 Group {
                     TextField("Desktop client ID", text: $clientID)
                         .accessibilityIdentifier("calendars.clientID")
-                    SecureField("Client secret (if provided)", text: $clientSecret)
-                    Text("Create a Desktop app OAuth client with the Google Calendar API enabled. See docs/guide.md for setup.")
+                    SecureField("Desktop client secret", text: $clientSecret)
+                        .accessibilityIdentifier("calendars.clientSecret")
+                    Text("Save both the ID and secret from the same Desktop app OAuth client. Enable the Google Calendar API for its project. See docs/guide.md for setup.")
                         .font(.system(size: 12)).foregroundStyle(Theme.secondary)
                     Button("Save configuration") {
-                        do { try model.saveConfiguration(clientID: clientID, clientSecret: clientSecret) }
+                        do {
+                            try model.saveConfiguration(clientID: clientID, clientSecret: clientSecret)
+                            savedSecret = trimmedSecret
+                        }
                         catch { model.lastError = error.localizedDescription }
                     }
-                    .disabled(model.isBusy || clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(model.isBusy || trimmedID.isEmpty || trimmedSecret.isEmpty)
                 }
                 .disabled(model.isBusy)
             }
@@ -53,7 +62,8 @@ struct CalendarSettingsSection: View {
             }
             HStack {
                 Button("Add Google account", systemImage: "plus") { model.connect() }
-                    .disabled(model.clientID.isEmpty || model.isBusy)
+                    .disabled(model.clientID.isEmpty || model.isBusy || (model.connections.isEmpty &&
+                        (trimmedID != model.clientID || savedSecret.isEmpty || trimmedSecret != savedSecret)))
                     .accessibilityIdentifier("calendars.connect")
                 if model.isBusy { ProgressView().controlSize(.small) }
                 if model.isConnecting {
@@ -68,7 +78,11 @@ struct CalendarSettingsSection: View {
                 Text(error).font(.system(size: 12)).foregroundStyle(Theme.recording)
             }
         }
-        .onAppear { clientID = model.clientID; clientSecret = model.clientSecret }
+        .onAppear {
+            clientID = model.clientID
+            clientSecret = model.clientSecret
+            savedSecret = trimmedSecret
+        }
         .task { await model.refresh() }
         .alert("Disconnect Google account?", isPresented: Binding(
             get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } })) {
@@ -85,17 +99,22 @@ struct CalendarSettingsSection: View {
 
 struct UpcomingView: View {
     let app: AppModel
-    let model: CalendarModel
+    @Bindable var model: CalendarModel
+    @State private var linking: GoogleCalendarEvent?
 
     var body: some View {
+        let now = Date.now
+        let events = model.visibleEvents(at: now)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Upcoming").font(Theme.serif(30))
-                    Text("Events from your selected calendars for the next seven days.")
+                    Text(model.showingRecent ? "Recent meetings" : "Upcoming").font(Theme.serif(30))
+                    Text(model.showingRecent ? "Link meetings from the past seven days to saved transcripts." :
+                            "Next seven days. Find finished meetings in Recent.")
                         .font(.system(size: 13)).foregroundStyle(Theme.secondary)
                 }
                 Spacer()
+                PillTabs(selection: $model.showingRecent, options: [(false, "Upcoming"), (true, "Recent")])
                 if model.isBusy { ProgressView().controlSize(.small) }
                 Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.refresh() } }
                     .disabled(model.isBusy || model.connections.isEmpty)
@@ -114,17 +133,18 @@ struct UpcomingView: View {
                     }
                     .font(.system(size: 13)).foregroundStyle(Theme.secondary).padding(.bottom, 16)
                 }
-                if model.events.isEmpty && !model.isBusy {
+                if events.isEmpty && !model.isBusy {
                     if model.accountErrors.isEmpty {
-                        empty("No upcoming meetings", detail: "There are no timed events in your selected calendars. All-day and declined events are not shown.")
+                        empty(model.showingRecent ? "No recent meetings" : "No upcoming meetings",
+                              detail: "There are no timed events in your selected calendars for this period. All-day and declined events are not shown.")
                     } else {
                         empty("Calendar access needs attention", detail: "Open calendar settings to check your accounts, then try refreshing again.")
                     }
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(model.events) { event in
-                                eventRow(event)
+                            ForEach(events) { event in
+                                eventRow(event, now: now)
                                 Rectangle().fill(Theme.border).frame(height: 1)
                             }
                         }
@@ -140,6 +160,13 @@ struct UpcomingView: View {
         .padding(40)
         .frame(maxWidth: 840)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .sheet(item: $linking) { event in
+            TranscriptPicker(event: event, library: app.library) { meeting in
+                model.linkTranscript(meeting.id, to: event)
+                linking = nil
+                app.openPast(meeting, showTranscript: true)
+            }
+        }
         .task {
             while !Task.isCancelled {
                 await model.refresh()
@@ -159,7 +186,7 @@ struct UpcomingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func eventRow(_ event: GoogleCalendarEvent) -> some View {
+    private func eventRow(_ event: GoogleCalendarEvent, now: Date) -> some View {
         HStack(alignment: .center, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(event.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
@@ -174,7 +201,72 @@ struct UpcomingView: View {
                     .font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
+            if let id = model.linkedMeetingID(for: event),
+               let entry = app.library.entries.first(where: { $0.id == id && $0.hasTranscript }) {
+                Button("Open transcript") { app.openPast(entry.meeting, showTranscript: true) }
+                    .help(entry.meeting.title)
+                Menu {
+                    Button("Change transcript…") { linking = event }
+                    Button("Unlink transcript") { model.linkTranscript(nil, to: event) }
+                } label: {
+                    Label("Transcript options", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            } else if event.start <= now {
+                Button("Link transcript…") { linking = event }
+            }
         }
         .padding(.vertical, 18)
+    }
+}
+
+private struct TranscriptPicker: View {
+    let event: GoogleCalendarEvent
+    let library: LibraryModel
+    let link: (Meeting) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var selection: UUID?
+
+    var body: some View {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = library.entries.filter {
+            $0.hasTranscript && (term.isEmpty || $0.meeting.title.localizedCaseInsensitiveContains(term))
+        }
+        let selected = matches.first { $0.id == selection }
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Link transcript").font(Theme.serif(24))
+            Text(event.title).font(.headline)
+            Text(event.start.formatted(date: .abbreviated, time: .shortened))
+                .foregroundStyle(Theme.secondary)
+            TextField("Search saved meetings by title", text: $query)
+            List(matches, selection: $selection) { entry in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(entry.meeting.title)
+                    Text(entry.meeting.startedAt.formatted(date: .abbreviated, time: .shortened))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 4)
+            }
+            .overlay {
+                if matches.isEmpty {
+                    Text(term.isEmpty ? "No saved transcripts. Check Settings → Hex and wait for Scribe to import the meeting." :
+                            "No saved meeting titles match your search.")
+                        .foregroundStyle(Theme.secondary).multilineTextAlignment(.center).padding()
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Link and open") {
+                    if let selected { link(selected.meeting) }
+                }
+                .disabled(selected == nil)
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 480, height: 480)
     }
 }

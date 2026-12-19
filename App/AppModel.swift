@@ -195,8 +195,9 @@ final class AppModel {
         showWindow()
     }
 
-    func openPast(_ meeting: Meeting) {
+    func openPast(_ meeting: Meeting, showTranscript: Bool = false) {
         if let shown, shown.id == meeting.id {
+            shown.showSummary = !showTranscript
             show(shown)
             return
         }
@@ -207,6 +208,7 @@ final class AppModel {
                 let vm = try await MeetingViewModel.review(
                     saved, transcripts: database.transcripts, noteRepository: database.notes, summaries: database.summaries,
                     qa: llm.map(makeQA), summarizer: llm.map(makeSummarizer), meetings: database.meetings, learn: learnCorrection)
+                vm.showSummary = !showTranscript
                 show(vm)
             } catch {
                 lastError = error.localizedDescription
@@ -228,6 +230,7 @@ final class AppModel {
         Task {
             do {
                 try await database.meetings.delete(id: meeting.id)
+                calendars.removeTranscriptLinks(to: meeting.id)
                 if let directory = legacyRecordings?.appending(path: meeting.id.uuidString),
                    FileManager.default.fileExists(atPath: directory.path) {
                     try FileManager.default.removeItem(at: directory)

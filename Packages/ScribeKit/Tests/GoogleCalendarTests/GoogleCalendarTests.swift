@@ -118,6 +118,27 @@ private final class Transport {
         #expect(items.contains(URLQueryItem(name: "pageToken", value: "p2")))
     }
 
+    @Test func missingDesktopSecretStopsTokenRequest() async throws {
+        let transport = Transport([])
+        await #expect(throws: GoogleCalendarError.missingClientSecret) {
+            try await transport.client().refresh(refreshToken: "fixture")
+        }
+        await #expect(throws: GoogleCalendarError.missingClientSecret) {
+            try await transport.client(secret: " \n").refresh(refreshToken: "fixture")
+        }
+        #expect(transport.requests.count == 0)
+    }
+
+    @Test func tokenFailuresIdentifyOAuthWithoutExposingResponse() async throws {
+        let transport = Transport([.init(status: 400, body: #"{"error":"invalid_request","error_description":"private fixture"}"#)])
+        await #expect(throws: GoogleCalendarError.tokenRequestFailed(400)) {
+            try await transport.client(secret: "fixture").refresh(refreshToken: "fixture")
+        }
+        let message = GoogleCalendarError.tokenRequestFailed(400).localizedDescription
+        #expect(message.contains("OAuth"))
+        #expect(!message.contains("private fixture"))
+    }
+
     @Test func refreshEncodesSecretAndRefreshToken() async throws {
         let transport = Transport([.init(status: 200, body: #"{"access_token":"fresh"}"#)])
         let token = try await transport.client(secret: "secret+&").refresh(refreshToken: "refresh+&=")

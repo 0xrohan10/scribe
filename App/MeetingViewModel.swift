@@ -21,6 +21,7 @@ final class MeetingViewModel: Identifiable {
     let id: UUID
     private(set) var meeting: Meeting
     private(set) var transcript = Transcript()
+    var showSummary = true
     private(set) var notes: [Note] = []
     private(set) var draft = NoteDraft()
     private var isSavingNote = false

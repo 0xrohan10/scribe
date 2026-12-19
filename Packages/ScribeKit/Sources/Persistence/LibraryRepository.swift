@@ -70,14 +70,20 @@ struct GRDBLibraryRepository: LibraryRepository {
 
     func entries() async throws -> [LibraryEntry] {
         try await writer.read { db in
-            let rows = try Row.fetchAll(db, sql: "SELECT * FROM meeting ORDER BY startedAt DESC")
+            let rows = try Row.fetchAll(db, sql: """
+                SELECT meeting.*, EXISTS (
+                    SELECT 1 FROM segment WHERE meetingID = meeting.id AND isFinal AND trim(text) <> ''
+                ) AS hasTranscript
+                FROM meeting ORDER BY startedAt DESC
+                """)
             var tags: [UUID: [String]] = [:]
             for tag in try MeetingTagRecord.order(Column("name").collating(.localizedCaseInsensitiveCompare)).fetchAll(db) {
                 tags[tag.meetingID, default: []].append(tag.name)
             }
             return try rows.map { row in
                 let meeting = try MeetingRecord(row: row).model
-                return LibraryEntry(meeting: meeting, folderID: row["folderID"], tags: tags[meeting.id] ?? [])
+                return LibraryEntry(meeting: meeting, folderID: row["folderID"], tags: tags[meeting.id] ?? [],
+                                    hasTranscript: row["hasTranscript"])
             }
         }
     }

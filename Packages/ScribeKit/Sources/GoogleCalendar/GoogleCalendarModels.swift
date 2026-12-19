@@ -66,6 +66,8 @@ public struct GoogleCalendarCredential: Sendable, Codable, Equatable {
 /// Errors deliberately exclude response bodies, request URLs, and credentials.
 public enum GoogleCalendarError: Error, Sendable, Equatable, LocalizedError {
     case httpStatus(Int)
+    case tokenRequestFailed(Int)
+    case missingClientSecret
     case invalidResponse
     case invalidConfiguration
     case authorizationDenied
@@ -77,6 +79,8 @@ public enum GoogleCalendarError: Error, Sendable, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .httpStatus(let status): "Google Calendar request failed (HTTP \(status))."
+        case .tokenRequestFailed(let status): "Google OAuth token request failed (HTTP \(status)). Check the Desktop client ID and client secret, then sign in again."
+        case .missingClientSecret: "Enter the client secret for your Google Desktop client and save the configuration before signing in."
         case .invalidResponse: "Google Calendar returned an invalid response."
         case .invalidConfiguration: "Google Calendar client configuration is invalid."
         case .authorizationDenied: "Google Calendar authorization was denied."
