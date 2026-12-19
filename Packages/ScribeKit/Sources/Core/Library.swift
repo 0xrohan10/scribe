@@ -13,8 +13,7 @@ public struct Folder: Sendable, Identifiable, Hashable, Codable {
     }
 }
 
-/// A meeting plus how it's organized. Kept apart from `Meeting` so a running session, which re-saves its
-/// own copy of the meeting, can't overwrite a folder or tags changed elsewhere in the meantime.
+/// A meeting and its folder and tags. Saving meeting metadata does not change its organization.
 public struct LibraryEntry: Sendable, Identifiable, Hashable {
     public var meeting: Meeting
     public var folderID: UUID?
@@ -45,12 +44,25 @@ public enum LibraryFilter: Sendable, Hashable {
     }
 }
 
+public struct FolderSuggestion: Sendable, Identifiable {
+    public let name: String
+    public let meetings: [Meeting]
+    public var id: String { name }
+
+    public init(name: String, meetings: [Meeting]) {
+        self.name = name
+        self.meetings = meetings
+    }
+}
+
 public enum LibraryError: Error, LocalizedError, Equatable {
+    case staleSuggestion
     case emptyFolderName
     case duplicateFolderName(String)
 
     public var errorDescription: String? {
         switch self {
+        case .staleSuggestion: "The meetings have changed. Review folder suggestions again."
         case .emptyFolderName: "Folder names can't be empty."
         case .duplicateFolderName(let name): "There's already a folder named \"\(name)\"."
         }
@@ -61,11 +73,16 @@ public protocol LibraryRepository: Sendable {
     /// Alphabetical.
     func folders() async throws -> [Folder]
     func createFolder(named name: String) async throws -> Folder
+    func folderSuggestions() async throws -> [FolderSuggestion]
+    func organizeUnfiled() async throws -> Int
+    func createFolder(named name: String, filing meetingIDs: Set<UUID>) async throws -> Folder
     func renameFolder(id: UUID, to name: String) async throws
     /// Its meetings become unfiled.
     func deleteFolder(id: UUID) async throws
     /// Every meeting, newest first.
     func entries() async throws -> [LibraryEntry]
+    /// Literal, case-insensitive matches in meeting metadata and saved content.
+    func matchingMeetingIDs(_ query: String) async throws -> Set<UUID>
     func move(meetingID: UUID, toFolder folderID: UUID?) async throws
     /// Replaces the meeting's tags with `tags` after `Tags.normalize`.
     func setTags(_ tags: [String], meetingID: UUID) async throws

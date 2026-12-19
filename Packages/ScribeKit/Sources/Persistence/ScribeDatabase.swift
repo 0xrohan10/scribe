@@ -128,6 +128,11 @@ public final class ScribeDatabase: Sendable {
         migrator.registerMigration("v6-closed-todos") { db in
             try db.execute(sql: "ALTER TABLE todo ADD COLUMN closedAt DATETIME CHECK (closedAt IS NULL OR completedAt IS NULL)")
         }
+        migrator.registerMigration("v7-manual-unfiling") { db in
+            try db.alter(table: "meeting") { t in
+                t.add(column: "keepUnfiled", .boolean).notNull().defaults(to: false)
+            }
+        }
         return migrator
     }
 }

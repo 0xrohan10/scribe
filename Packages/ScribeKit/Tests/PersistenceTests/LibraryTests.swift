@@ -8,10 +8,96 @@ import Testing
 @Suite struct LibraryTests {
     let db = try! ScribeDatabase.inMemory()
 
+    @Test func organizeExistingMeetingsWithoutChangingManualChoices() async throws {
+        let folder = try await db.library.createFolder(named: "North Star")
+        let prior = try await meeting("North Star weekly")
+        try await db.library.move(meetingID: prior.id, toFolder: folder.id)
+        let followUp = try await meeting("NorthStar signoff")
+        let first = try await meeting("TMS sync: design")
+        let second = try await meeting("TMS sync: delivery")
+        let excluded = try await meeting("TMS sync: budget")
+        try await db.library.move(meetingID: excluded.id, toFolder: nil)
+        _ = try await meeting("Meeting · Dec 1, 2026 at 2:00 PM")
+        _ = try await meeting("Meeting · Dec 2, 2026 at 2:00 PM")
+        _ = try await meeting("West Star review")
+        #expect(try await db.library.organizeUnfiled() == 3)
+        let entries = try await db.library.entries()
+        #expect(Set(entries.filter { $0.folderID == folder.id }.map(\.id)) == [prior.id, followUp.id])
+        let created = try #require(try await db.library.folders().first { $0.name == "TMS" })
+        #expect(Set(entries.filter { $0.folderID == created.id }.map(\.id)) == [first.id, second.id])
+        #expect(try await db.library.organizeUnfiled() == 0)
+    }
+
     private func meeting(_ title: String, at t: TimeInterval = 0) async throws -> Meeting {
         let m = Meeting(title: title, startedAt: Date(timeIntervalSince1970: t))
         try await db.meetings.save(m)
         return m
+    }
+
+    @Test func newGroupsIncludeSpacedVariantsButSkipConflictingTitles() async throws {
+        for title in ["NorthStar kickoff", "NorthStar sync", "North Star review", "TMS weekly", "TMS planning",
+                      "TMS and NorthStar"] {
+            _ = try await meeting(title)
+        }
+        #expect(try await db.library.organizeUnfiled() == 5)
+        #expect(try await db.library.organizeUnfiled() == 0)
+        let unfiled = try await db.library.entries().filter { $0.folderID == nil }
+        #expect(unfiled.map(\.meeting.title) == ["TMS and NorthStar"])
+    }
+
+    @Test func suggestionsGroupRelatedNotesAndRespectManualChoices() async throws {
+        let first = try await meeting("Atlas kickoff")
+        let second = try await meeting("Planning")
+        try await db.notes.save(Note(meetingID: second.id, text: "Follow up with Atlas", timestamp: 0))
+        let excluded = try await meeting("Atlas weekly")
+        try await db.library.move(meetingID: excluded.id, toFolder: nil)
+        try await db.meetings.save(excluded)
+        let suggestions = try await db.library.folderSuggestions()
+        let group = try #require(suggestions.first)
+        #expect(group.name == "Atlas")
+        let ids = Set(group.meetings.map(\.id))
+        #expect(ids == [first.id, second.id])
+        #expect(try await db.library.folders().isEmpty)
+        let folder = try await db.library.createFolder(named: "Project Atlas", filing: ids)
+        let entries = try await db.library.entries()
+        #expect(Set(entries.filter { $0.folderID == folder.id }.map(\.id)) == ids)
+        #expect(try await db.library.folderSuggestions().isEmpty)
+    }
+
+    @Test func staleReviewCannotOverrideAMoveOrCreateAPartialFolder() async throws {
+        let first = try await meeting("Atlas review")
+        let second = try await meeting("Atlas sync")
+        let manual = try await db.library.createFolder(named: "Customers")
+        try await db.library.move(meetingID: second.id, toFolder: manual.id)
+        await #expect(throws: LibraryError.staleSuggestion) {
+            try await db.library.createFolder(named: "Atlas", filing: [first.id, second.id])
+        }
+        #expect(try await db.library.folders().map(\.id) == [manual.id])
+        let entries = try await db.library.entries()
+        #expect(entries.first { $0.id == first.id }?.folderID == nil)
+        #expect(entries.first { $0.id == second.id }?.folderID == manual.id)
+    }
+
+    @Test func librarySearchMatchesLiteralTextAcrossSavedFields() async throws {
+        let first = try await meeting("CAFÉ review")
+        let second = try await meeting("Planning")
+        #expect(try await db.library.matchingMeetingIDs(" café ") == [first.id])
+        try await db.library.setTags(["finance"], meetingID: first.id)
+        try await db.notes.save(Note(meetingID: first.id, text: "10% discount", timestamp: 0))
+        try await db.transcripts.upsert([
+            .init(speaker: .them, text: "Approve the discount", start: 0, end: 2, isFinal: true, speakerName: "Ari"),
+            .init(speaker: .me, text: "Unfinished", start: 2, end: 3, isFinal: false)
+        ], meetingID: second.id)
+        try await db.summaries.save(MeetingSummary(meetingID: second.id, templateID: "general",
+                                                  overview: "Discount", actionItems: [.init(task: "Send invoice")]))
+        #expect(try await db.library.matchingMeetingIDs("financ") == [first.id])
+        #expect(try await db.library.matchingMeetingIDs("%") == [first.id])
+        #expect(try await db.library.matchingMeetingIDs("discount") == [first.id, second.id])
+        #expect(try await db.library.matchingMeetingIDs("approve the") == [second.id])
+        #expect(try await db.library.matchingMeetingIDs("ARI") == [second.id])
+        #expect(try await db.library.matchingMeetingIDs("invoice") == [second.id])
+        #expect(try await db.library.matchingMeetingIDs("unfinished").isEmpty)
+        #expect(try await db.library.matchingMeetingIDs("general").isEmpty)
     }
 
     @Test func foldersAreAlphabeticalAndUniqueIgnoringCase() async throws {

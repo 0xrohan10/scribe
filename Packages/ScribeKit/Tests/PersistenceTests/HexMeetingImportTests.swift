@@ -14,6 +14,51 @@ import Testing
         {"source":"system","speaker":"guest-1","start_ms":1500,"end_ms":3200,"text":"Two"}]}
         """
 
+    @Test func newImportsUseUniqueFolderMatchesAndNeverRefileOnRetry() async throws {
+        let db = try ScribeDatabase.inMemory()
+        let folder = try await db.library.createFolder(named: "Project Atlas")
+        let first = Meeting(title: "Atlas kickoff")
+        try await db.meetings.save(first)
+        try await db.library.move(meetingID: first.id, toFolder: folder.id)
+        let data = payload.replacingOccurrences(of: "Fixture", with: "Atlas engineering review")
+        let show = try JSONDecoder().decode(HexMeetingShow.self, from: Data(data.utf8))
+        #expect(try await db.importHexMeeting(show, expectedID: id))
+        let imported = try #require(try await db.library.entries().first { $0.id != first.id })
+        #expect(imported.folderID == folder.id)
+        try await db.library.move(meetingID: imported.id, toFolder: nil)
+        #expect(try await !db.importHexMeeting(show, expectedID: id))
+        #expect(try await db.library.entries().first { $0.id == imported.id }?.folderID == nil)
+    }
+
+    @Test func recurringTopicAndNamedSpeakerConnectDifferentTitles() async throws {
+        let db = try ScribeDatabase.inMemory()
+        let folder = try await db.library.createFolder(named: "Atlas")
+        let prior = Meeting(title: "Atlas kickoff")
+        try await db.meetings.save(prior)
+        try await db.library.move(meetingID: prior.id, toFolder: folder.id)
+        try await db.transcripts.upsert([
+            .init(speaker: .them, text: "Welcome", start: 0, end: 1, isFinal: true, speakerName: "Jamie")
+        ], meetingID: prior.id)
+        let data = payload.replacingOccurrences(of: "Guest", with: "Jamie")
+            .replacingOccurrences(of: "One", with: "Discuss Atlas")
+            .replacingOccurrences(of: "Two", with: "Approve Atlas")
+        let show = try JSONDecoder().decode(HexMeetingShow.self, from: Data(data.utf8))
+        #expect(try await db.importHexMeeting(show, expectedID: id))
+        let imported = try #require(try await db.library.entries().first { $0.id != prior.id })
+        #expect(imported.folderID == folder.id)
+    }
+
+    @Test(arguments: ["Atlas Nimbus", "Weekly sync", "Atlasian review"])
+    func conflictingGenericAndPartialMatchesStayUnfiled(title: String) async throws {
+        let db = try ScribeDatabase.inMemory()
+        for name in ["Atlas", "Nimbus", "Weekly sync"] { _ = try await db.library.createFolder(named: name) }
+        let data = payload.replacingOccurrences(of: "Fixture", with: title)
+            .replacingOccurrences(of: "One", with: "Atlas Nimbus")
+        let show = try JSONDecoder().decode(HexMeetingShow.self, from: Data(data.utf8))
+        #expect(try await db.importHexMeeting(show, expectedID: id))
+        #expect(try await db.library.entries().first?.folderID == nil)
+    }
+
     @Test func retryPreservesEditsAndDeletionReceipt() async throws {
         let db = try ScribeDatabase.inMemory()
         let show = try JSONDecoder().decode(HexMeetingShow.self, from: Data(payload.utf8))

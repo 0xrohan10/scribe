@@ -186,5 +186,6 @@ import Testing
         let reopened = try ScribeDatabase(writer: queue)
         #expect(try await reopened.todos.items().count == 1)
         #expect(try await reopened.meetings.meeting(id: malformed.id) != nil)
+        #expect(try await reopened.library.matchingMeetingIDs("Old meeting") == [meeting.id])
     }
 }

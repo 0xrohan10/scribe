@@ -4,17 +4,27 @@ import SwiftUI
 /// Lists meetings for the selected folder or tag in a centered column.
 struct LibraryView: View {
     let app: AppModel
-    let library: LibraryModel
+    @Bindable var library: LibraryModel
+    @FocusState private var searchFocused: Bool
     @State private var editingTags: UUID?
+    @State private var reviewingFolders = false
 
     var body: some View {
         if library.entries.isEmpty {
             Greeting(app: app)
         } else {
+            let entries = library.visibleEntries
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(Theme.serif(30))
-                    Text(subtitle).font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title).font(Theme.serif(30)).lineLimit(1)
+                        Text(library.isSearching ? "Searching…" : subtitle(entries.count))
+                            .font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                    }
+                    Spacer()
+                    Button("Organize", systemImage: "folder.badge.plus") { reviewingFolders = true }
+                        .help("Organize unfiled meetings or review suggested folders")
+                    searchField
                 }
                 .frame(maxWidth: 760, alignment: .leading)
                 .padding(.horizontal, 40)
@@ -23,13 +33,17 @@ struct LibraryView: View {
                 .frame(maxWidth: .infinity)
 
                 ScrollView {
-                    if library.visibleEntries.isEmpty {
-                        Text("No meetings here yet. Drag meetings onto a folder in the sidebar to file them.")
+                    if let error = library.searchError {
+                        Text(error).foregroundStyle(Theme.recording).padding(.top, 24)
+                    } else if entries.isEmpty && !library.isSearching {
+                        Text(library.searchTerm.isEmpty
+                             ? "No meetings here yet. Drag meetings onto a folder in the sidebar to file them."
+                             : "No matching meetings. Try another search or clear the search field.")
                             .foregroundStyle(Theme.secondary)
                             .padding(.top, 24)
                     }
                     LazyVStack(spacing: 6) {
-                        ForEach(library.visibleEntries) { entry in
+                        ForEach(entries) { entry in
                             card(entry).transition(.rise)
                         }
                     }
@@ -39,10 +53,39 @@ struct LibraryView: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("library.meetings")
-                    .motion(Motion.quick, value: library.visibleEntries)
+                    .motion(Motion.quick, value: entries)
                 }
+                .id(library.searchTerm)
+            }
+            .task(id: library.searchRequest) { await library.search() }
+            .sheet(isPresented: $reviewingFolders) { FolderReview(library: library) }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Button("Find meetings", systemImage: "magnifyingglass") { searchFocused = true }
+                .labelStyle(.iconOnly)
+                .keyboardShortcut("f", modifiers: .command)
+                .help("Find meetings (⌘F)")
+            TextField("Search meetings", text: $library.query)
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .accessibilityIdentifier("library.search")
+                .onExitCommand { library.query = "" }
+            if !library.query.isEmpty {
+                Button("Clear search", systemImage: "xmark.circle.fill") {
+                    library.query = ""
+                    searchFocused = true
+                }
+                .labelStyle(.iconOnly)
             }
         }
+        .buttonStyle(.plain)
+        .padding(8)
+        .frame(width: 250)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(searchFocused ? Theme.highlight : Theme.border))
     }
 
     private func card(_ entry: LibraryEntry) -> some View {
@@ -73,13 +116,120 @@ struct LibraryView: View {
         }
     }
 
-    private var subtitle: String {
-        let count = library.visibleEntries.count
+    private func subtitle(_ count: Int) -> String {
         return count == 1 ? "1 meeting" : "\(count) meetings"
     }
 }
 
-/// The empty library with a button to start capture.
+private struct FolderReview: View {
+    let library: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var suggestions: [FolderSuggestion] = []
+    @State private var busy = true
+    @State private var error: String?
+    @State private var filed: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Organize meetings").font(Theme.serif(24))
+            Text("Auto-organize checks all unfiled meetings against existing folders and creates folders for recurring groups. Or review individual suggestions below.")
+                .foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Auto-organize unfiled meetings") {
+                    busy = true
+                    Task {
+                        do {
+                            filed = try await library.organizeUnfiled()
+                            await refresh()
+                        } catch {
+                            self.error = error.localizedDescription
+                            busy = false
+                        }
+                    }
+                }
+                .disabled(busy)
+                if let filed {
+                    Text(filed == 0 ? "No clear matches." : "Filed \(filed) meeting\(filed == 1 ? "" : "s").")
+                }
+            }
+            if let error { Text(error).foregroundStyle(Theme.recording) }
+            if busy {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if suggestions.isEmpty {
+                Text("No groups of related unfiled meetings found.")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(suggestions) { suggestion in
+                            FolderGroup(suggestion: suggestion) { name, ids in
+                                busy = true
+                                Task {
+                                    do {
+                                        try await library.fileMeetings(ids, inNewFolder: name)
+                                        await refresh()
+                                    } catch {
+                                        self.error = error.localizedDescription
+                                        busy = false
+                                    }
+                                }
+                            }
+                            Divider()
+                        }
+                    }
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(24).frame(width: 520, height: 460)
+        .task { await refresh() }
+    }
+
+    private func refresh() async {
+        error = nil
+        do { suggestions = try await library.folderSuggestions() }
+        catch { self.error = error.localizedDescription }
+        busy = false
+    }
+}
+
+private struct FolderGroup: View {
+    let suggestion: FolderSuggestion
+    let create: (String, Set<UUID>) -> Void
+    @State private var name: String
+    @State private var selected: Set<UUID>
+
+    init(suggestion: FolderSuggestion, create: @escaping (String, Set<UUID>) -> Void) {
+        self.suggestion = suggestion
+        self.create = create
+        _name = State(initialValue: suggestion.name)
+        _selected = State(initialValue: Set(suggestion.meetings.map(\.id)))
+    }
+
+    var body: some View {
+        HStack {
+            TextField("Folder name", text: $name)
+            Button("Create & file (\(selected.count))") { create(name, selected) }
+                .disabled(selected.isEmpty || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        ForEach(suggestion.meetings) { meeting in
+            Toggle(isOn: Binding(get: { selected.contains(meeting.id) }, set: { included in
+                if included { selected.insert(meeting.id) } else { selected.remove(meeting.id) }
+            })) {
+                HStack {
+                    Text(meeting.title).lineLimit(1)
+                    Spacer()
+                    Text(meeting.startedAt, style: .date).foregroundStyle(Theme.secondary)
+                }
+            }.toggleStyle(.checkbox)
+        }
+    }
+}
+
+/// The empty library with a link to import settings.
 private struct Greeting: View {
     let app: AppModel
     /// Animates the mark, greeting, description, and button in sequence on first appearance.

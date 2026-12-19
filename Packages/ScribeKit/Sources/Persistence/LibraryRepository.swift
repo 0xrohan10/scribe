@@ -29,9 +29,30 @@ struct GRDBLibraryRepository: LibraryRepository {
     }
 
     func createFolder(named name: String) async throws -> Folder {
+        try await createFolder(named: name, filing: [])
+    }
+
+    func createFolder(named name: String, filing meetingIDs: Set<UUID>) async throws -> Folder {
         let record = FolderRecord(id: UUID(), name: try Self.folderName(name), createdAt: .now)
-        try await mapDuplicate(record.name) { try await writer.write { try record.insert($0) } }
+        try await mapDuplicate(record.name) {
+            try await writer.write { db in
+                try record.insert(db)
+                for id in meetingIDs {
+                    try db.execute(sql: "UPDATE meeting SET folderID = ? WHERE id = ? AND folderID IS NULL AND NOT keepUnfiled",
+                                   arguments: [record.id, id])
+                    guard db.changesCount == 1 else { throw LibraryError.staleSuggestion }
+                }
+            }
+        }
         return record.model
+    }
+
+    func folderSuggestions() async throws -> [FolderSuggestion] {
+        try await writer.read { try FolderMatching.suggestions(in: $0) }
+    }
+
+    func organizeUnfiled() async throws -> Int {
+        try await writer.write { try FolderMatching.organize(in: $0) }
     }
 
     func renameFolder(id: UUID, to name: String) async throws {
@@ -61,9 +82,27 @@ struct GRDBLibraryRepository: LibraryRepository {
         }
     }
 
+    func matchingMeetingIDs(_ query: String) async throws -> Set<UUID> {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !term.isEmpty else { return [] }
+        return try await writer.read { db in
+            try UUID.fetchSet(db, sql: """
+                SELECT id FROM meeting WHERE instr(swiftLowercaseString(title), :term)
+                UNION SELECT meetingID FROM meetingTag WHERE instr(swiftLowercaseString(name), :term)
+                UNION SELECT meetingID FROM note WHERE instr(swiftLowercaseString(text), :term)
+                UNION SELECT meetingID FROM segment WHERE isFinal = 1 AND
+                    (instr(swiftLowercaseString(text), :term) OR instr(swiftLowercaseString(speakerName), :term))
+                UNION SELECT s.meetingID FROM summary s, json_tree(CASE WHEN json_valid(s.payload) THEN s.payload END) j
+                    WHERE j.type = 'text' AND j.key NOT IN ('meetingID', 'templateID', 'createdAt')
+                    AND instr(swiftLowercaseString(j.value), :term)
+                """, arguments: ["term": term])
+        }
+    }
+
     func move(meetingID: UUID, toFolder folderID: UUID?) async throws {
         try await writer.write { db in
-            try db.execute(sql: "UPDATE meeting SET folderID = ? WHERE id = ?", arguments: [folderID, meetingID])
+            try db.execute(sql: "UPDATE meeting SET folderID = ?, keepUnfiled = ? WHERE id = ?",
+                           arguments: [folderID, folderID == nil, meetingID])
         }
     }
 

@@ -13,9 +13,19 @@ struct DB: AsyncParsableCommand {
     @Option(help: "Meeting id (or a prefix of it) to dump in full.")
     var meeting: String?
 
+    @Flag(help: "File unfiled meetings and create folders for recurring groups.")
+    var organize = false
+
+    func validate() throws {
+        if organize && meeting != nil { throw ValidationError("Choose either --organize or --meeting.") }
+    }
+
     func run() async throws {
         let db = try openExisting(path)
-        if let meeting {
+        if organize {
+            let count = try await db.library.organizeUnfiled()
+            print("Filed \(count) meetings.")
+        } else if let meeting {
             try await dumpMeeting(try await findMeeting(meeting, in: db), in: db)
         } else {
             try await listLibrary(db)

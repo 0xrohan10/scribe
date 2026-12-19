@@ -31,6 +31,8 @@
 		72BB2BB04C6DA3C96DF1861C /* TodosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB98EDB61019CA47A9E184F /* TodosView.swift */; };
 		77CC9CCADBFF1CB0FAC23387 /* LibraryQuestionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 391B0B5C7B6AED832893C988 /* LibraryQuestionsView.swift */; };
 		7EEE414584CE68A16B090687 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C94E99AA2B846206980C64F7 /* AppModel.swift */; };
+		7FA681DBD96981C0DDED8164 /* LibraryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEB567B7E682A1AE935CB4C1 /* LibraryModel.swift */; };
+		81B8DF5319A26AD26F0C32B8 /* LibraryModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7209CD5257433F4D86C65A1 /* LibraryModelTests.swift */; };
 		85191DE569E6773587D5EB9F /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B68F01E41FBC6C6D258F68 /* ScreenshotMode.swift */; };
 		92C9483FC22F15A7CDFE47A2 /* LibraryQuestionsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB8E947CF0DE76577AD0921 /* LibraryQuestionsModel.swift */; };
 		963CA38D3FA42F5F916862E0 /* TodosModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1FAA8F626EE9D8C7CB79886 /* TodosModel.swift */; };
@@ -76,6 +78,7 @@
 		948D3BBF35BF174A7139412A /* MeetingTitleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingTitleTests.swift; sourceTree = "<group>"; };
 		9EDE74165EA6066C78AB756A /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		A48F31FA2EDE28B4C986C479 /* ScribeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ScribeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A7209CD5257433F4D86C65A1 /* LibraryModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryModelTests.swift; sourceTree = "<group>"; };
 		A825CD2ECC63DAF6AE43C91D /* CalendarModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarModelTests.swift; sourceTree = "<group>"; };
 		BC5D3C5DEBE4E641408DE637 /* CalendarModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarModel.swift; sourceTree = "<group>"; };
 		C1459A7B497B899847A77293 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -204,6 +207,7 @@
 			isa = PBXGroup;
 			children = (
 				A825CD2ECC63DAF6AE43C91D /* CalendarModelTests.swift */,
+				A7209CD5257433F4D86C65A1 /* LibraryModelTests.swift */,
 				948D3BBF35BF174A7139412A /* MeetingTitleTests.swift */,
 			);
 			path = Tests;
@@ -347,6 +351,8 @@
 			files = (
 				C80FED96C6F473A63AC9B201 /* CalendarModel.swift in Sources */,
 				1542959127FA94DFDCD25CF8 /* CalendarModelTests.swift in Sources */,
+				7FA681DBD96981C0DDED8164 /* LibraryModel.swift in Sources */,
+				81B8DF5319A26AD26F0C32B8 /* LibraryModelTests.swift in Sources */,
 				4F5905DD6722FD6144EB1D1A /* MeetingTitleTests.swift in Sources */,
 				09962B4DEE0850E6DFA6FE98 /* MeetingViewModel.swift in Sources */,
 			);

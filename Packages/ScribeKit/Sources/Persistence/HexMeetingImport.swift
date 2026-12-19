@@ -71,6 +71,9 @@ extension ScribeDatabase {
                 try SegmentRecord(segment, meetingID: meeting.id).insert(db)
             }
             try Task.checkCancellation()
+            if let folderID = try FolderMatching.destination(for: show, in: db) {
+                try db.execute(sql: "UPDATE meeting SET folderID = ? WHERE id = ?", arguments: [folderID, meeting.id])
+            }
             try db.execute(
                 sql: "INSERT INTO hexMeetingReceipt (sourceID, meetingID) VALUES (?, ?)",
                 arguments: [source.id, meeting.id])
