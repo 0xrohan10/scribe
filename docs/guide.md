@@ -34,7 +34,7 @@ The `scribe` developer CLI includes `db` to inspect a database and `gate` to sco
 
 `swift run scribe ui demo` runs the Debug app in `--ui-testing` mode with a synthetic saved meeting and offline AI and Linear services. It checks notes, Q&A, manual summaries, Linear tickets, filing and todos. The terminal needs Accessibility access.
 
-After building Debug, run `swift scripts/check-calendar-ui.swift` from the repo root to check Google Calendar setup, configuration save, and Upcoming navigation. This starts a separate app instance with fake providers and temporary meeting data. It does not open Google sign-in or use real credentials. The terminal needs Accessibility access.
+After building Debug, run `swift scripts/check-calendar-ui.swift` from the repo root to check Google Calendar setup, configuration save, and navigation between Upcoming and Recent. This starts a separate app instance with fake providers and temporary meeting data. It does not open Google sign-in or use real credentials. The terminal needs Accessibility access.
 
 One drawing generates the app icon at `App/AppIcon.icon` and the menu bar mark, `ScribeMark` in `App/Assets.xcassets`. After changing the drawing, run `swift scripts/make-icons.swift`.
 
@@ -86,7 +86,7 @@ This source build needs your own Google OAuth configuration:
 
 Use **Add Google account** to sign in again if access expires. External Google apps in Testing can have refresh tokens that expire after seven days. A distributed app needs its own OAuth consent and verification setup. Disconnect all accounts before changing the OAuth client configuration.
 
-Scribe stores refresh tokens and the client secret in Keychain. It stores account emails, calendar names, and selections in local preferences. Upcoming event data stays in memory. **Disconnect** removes that account's local credentials and events. It does not delete saved meetings or revoke the Google grant. To revoke access, remove Scribe in your Google account's third-party connections settings.
+Scribe stores refresh tokens and the client secret in Keychain. It stores account emails, calendar names, selections, and the IDs of linked events and meetings in local preferences. Event titles and times stay in memory. **Disconnect** removes the account's refresh token, calendar data, and transcript links. It does not delete saved meetings or revoke the Google grant. To revoke access, remove Scribe in your Google account's third-party connections settings.
 
 ## Create Linear tickets
 

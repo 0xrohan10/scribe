@@ -7,13 +7,14 @@ Organize your meetings, notes, and follow-ups on macOS. Record in Hex; review th
   <img src="docs/screenshots/5-library.png" alt="Meeting library organized by folder and tag" width="1280">
 </picture>
 
-- Import final transcripts from Hex with their speaker labels and timestamps.
-- Edit meeting titles and notes. Request a summary when you want decisions and action items.
-- Manage meeting follow-ups and personal tasks in Todos.
-- Turn selected summary bullets into editable Linear tickets. Review and create them together.
-- Ask questions across saved meetings with citations.
-- Organize calls with folders and tags.
-- Connect multiple Google accounts and see upcoming events from selected calendars.
+## What's new in v0.4.0
+
+**Upgrading from v0.3.0?** Hex now handles recording and transcription. Your saved meetings stay available in Scribe. Before your next call, [set up Hex import](docs/guide.md#import-meetings-from-hex) to receive the finished transcript with speaker labels and timestamps.
+
+- **Google Calendar:** Connect multiple accounts and choose which calendars to show. Go to **Upcoming ▸ Recent** to [link a saved transcript](docs/guide.md#open-a-transcript-from-a-calendar-event) to an event from the past seven days.
+- **Library:** Search saved meeting content and [organize related meetings](docs/guide.md#organize-related-meetings) into folders.
+- **Linear:** [Draft tickets](docs/guide.md#create-linear-tickets) from selected summary bullets. Review each draft before creating issues and keep links in the meeting summary.
+- **Todos:** [Close tasks](docs/guide.md#todos) you won't do while keeping them separate from completed work.
 
 <details>
 <summary>More screenshots</summary>
@@ -59,10 +60,14 @@ xcodegen generate
 open Scribe.xcodeproj
 ```
 
-Build and run in Xcode. Enable **Settings ▸ Hex ▸ Import meetings from Hex** before starting a meeting in Hex. Existing Scribe meetings remain available without Hex.
+Build and run in Xcode. Enable **Settings ▸ Hex ▸ Import meetings from Hex** before starting a meeting in Hex. Once the transcript appears in your library, you can add notes, request a summary, or [ask questions across meetings](docs/guide.md#ask-across-saved-meetings) with citations.
+
+For Google Calendar, [set up a Desktop OAuth client](docs/guide.md#set-up-google-sign-in) and save both its client ID and client secret in Scribe.
 
 ## Privacy
 
 Scribe stores meetings and todos in a local SQLite database. Import does not transfer audio or call an AI provider. Questions, summaries and ticket drafts can send meeting text to your selected AI provider. Creating tickets shares their contents, including any quotes you keep, with Linear.
+
+Google Calendar access is read-only. Transcript links stay on your Mac. Scribe stores Google refresh tokens and the OAuth client secret in Keychain. The [Linear API key](docs/guide.md#create-linear-tickets) is stored in an unencrypted local file.
 
 [Setup, development, and release guide](docs/guide.md) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
