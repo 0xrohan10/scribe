@@ -133,6 +133,14 @@ public final class ScribeDatabase: Sendable {
                 t.add(column: "keepUnfiled", .boolean).notNull().defaults(to: false)
             }
         }
+        migrator.registerMigration("v8-linear-issues") { db in
+            try db.create(table: "linearIssue") { t in
+                t.column("meetingID", .blob).notNull().references("meeting", onDelete: .cascade)
+                t.column("identifier", .text).notNull()
+                t.column("url", .text).notNull()
+                t.primaryKey(["meetingID", "url"])
+            }
+        }
         return migrator
     }
 }
