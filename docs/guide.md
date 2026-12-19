@@ -6,27 +6,11 @@
 
 ```
 App/                      thin app target: composition root (AppModel), MenuBarExtra, the main window, views
-  Providers.swift         provider registry: one line per transcription/LLM adapter
-Packages/ScribeKit/       one SwiftPM target per domain; domains import only Core
-  Core/                   models, provider + repository protocols, SessionClock, Broadcaster
-  Capture/                MicrophoneSource (AVAudioEngine), SystemAudioSource (process tap + aggregate device), m4a writing
-  Detection/              mic-in-use listener, Zoom (CptHost) / Teams / Meet (AX window titles) probes, MicTriggeredMeetingDetector
-  Transcription/          Fake, SpeechAnalyzer, WhisperKit, Cohere (MLX); Deepgram / AssemblyAI / OpenAI Realtime are TODO stubs
-  Intelligence/           Anthropic (streaming + server web search), OpenAI-compatible, Parallel web search, Jev search gate, QAEngine, LLMSummarizer, prompts
-  Notes/                  NotesController, NoteDraft, NoteAnchoring
-  Session/                MeetingSession manages meeting state, per-source transcription, and persistence
-  Persistence/            GRDB database + repositories, DiskAudioFileStore
-  Settings/               AppSettings (UserDefaults), KeychainSecretStore
-  GoogleCalendar/         read-only Google Calendar client, OAuth loopback sign-in, PKCE
-  Fixtures/               fake audio and an echo LLM for the `scribe` CLI and the app's --ui-testing mode
-  Tools/TapCheck/         `scribe-tapcheck` CLI for testing process taps
-  Tools/ScribeCLI/        `scribe` dev-debugging CLI: fake meetings, database dumps, search-gate scores, UI driving
+  Providers.swift         AI and search provider registries
+Packages/ScribeKit/       shared meeting models, repositories, notes, AI, calendar, and preferences
+  Sources/Persistence/    local SQLite library, Hex completion events and final transcript importer
 project.yml               XcodeGen spec for Scribe.xcodeproj
 ```
-
-Each `AudioSource` streams 16 kHz mono `AudioChunk`s into its own `transcribe` call without a recording file. The microphone track is "Me" and system audio is "Them", so no diarization is needed. `MeetingSession` merges the segments, broadcasts `SessionEvent`s to the UI, and saves final segments.
-
-When both tracks are available, signal-based echo detection filters microphone segments that match delayed speaker audio. The detector retains local speech that overlaps the other side. It is adapted from [Hex](https://github.com/anomalyco/hex). See [third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Develop
 
@@ -42,33 +26,13 @@ open Scribe.xcodeproj
 cd Packages/ScribeKit && swift test
 ```
 
-Run `swift test --sanitize=thread` after changing capture or session code. `CaptureSinkTests` can detect recording-file races only with Thread Sanitizer enabled.
-
 Run app-model tests with `xcodebuild test -project Scribe.xcodeproj -scheme Scribe -destination 'platform=macOS'`. These tests use isolated preferences and an in-memory secret store.
 
 Debug builds can render the main screens with demo data, without permissions or API keys. Run the built app binary with `--screenshots <dir>`, for example `build/DerivedData/Build/Products/Debug/Scribe.app/Contents/MacOS/Scribe --screenshots build/screenshots`.
 
-The `scribe` CLI has three debugging commands:
+The `scribe` developer CLI includes `db` to inspect a database and `gate` to score questions with the Jev search gate through its API. See `swift run scribe help <subcommand>` in `Packages/ScribeKit`.
 
-- `demo` runs the session, notes, Q&A, and summary code with fake audio, transcription, and AI responses.
-- `db` dumps a database.
-- `gate` scores questions with the Jev search gate through its API.
-
-See `swift run scribe help <subcommand>`.
-
-```bash
-cd Packages/ScribeKit && swift run scribe demo --seconds 12 --note "5:! billing is the main risk" --ask "7:what did they just say?"
-```
-
-`scribe ui` controls the app through the Accessibility API. It launches the Debug build with `--ui-testing` to use fake audio, transcription, and AI responses. Test data goes in a temporary folder.
-
-`scribe ui demo` tests capture, notes, Q&A, summaries, meeting organization, and todos. It checks the UI and saved database, then exits non-zero on the first failure. Your terminal needs Accessibility access. Build the Debug app first.
-
-```bash
-cd Packages/ScribeKit && swift run scribe ui demo
-```
-
-Use `launch`, `menu`, `press`, `type`, `wait`, `read`, `tree`, `screenshot`, and `quit` to test other flows. Queries match accessibility identifiers such as `notes.add`, titles, or labels. Run `scribe ui tree` to list them.
+`swift run scribe ui demo` runs the Debug app in `--ui-testing` mode with a synthetic saved meeting and offline AI and Linear services. It checks notes, Q&A, manual summaries, Linear tickets, filing and todos. The terminal needs Accessibility access.
 
 After building Debug, run `swift scripts/check-calendar-ui.swift` from the repo root to check Google Calendar setup, configuration save, and Upcoming navigation. This starts a separate app instance with fake providers and temporary meeting data. It does not open Google sign-in or use real credentials. The terminal needs Accessibility access.
 
@@ -84,37 +48,25 @@ Settings ▸ About shows the version, build number, and source commit. On each b
 
 The values in `project.yml` are placeholders.
 
-### Test process taps
+## Import meetings from Hex
 
-Start a Zoom call or play audio in Chrome, then run:
+Run Hex from `/Applications/Hex.app` and turn on its local API in Hex settings. Scribe uses the CLI bundled with Hex. It does not enable the API for you.
 
-```bash
-cd Packages/ScribeKit && swift run scribe-tapcheck --bundle com.google.Chrome --seconds 10
-```
+Turn on **Settings ▸ Hex ▸ Import meetings from Hex** before starting a meeting in Hex. The connection status appears below the switch. If Hex is closed or busy, or its CLI is unavailable, Scribe retries automatically. Once connected, new, completed meetings appear in Scribe’s library. Turning import off keeps saved meetings. Turning it on again starts a new import period; meetings started while it was off are skipped.
 
-Leave out `--bundle` to tap all apps, or use `--bundle us.zoom.xos` for Zoom. The tool prints per-second levels and writes `tapcheck-system.m4a`. If every level reads as silence, the System Audio Recording permission was denied for your terminal.
+Hex handles all recording and transcription. Scribe needs no microphone or system audio access. Importing or opening a meeting does not generate a title or summary. Scribe sends meeting text to the selected AI provider when you ask a question, request a summary or generate ticket drafts. Older saved meetings remain accessible with import turned off.
 
-## Local Cohere Transcribe
+Upgrading keeps your existing library and Hex import preference. It does not delete old audio files or downloaded transcription models. Deleting an individual meeting still removes its old Scribe recording files after confirmation.
 
-Select **Settings ▸ Transcription ▸ Provider ▸ Cohere Transcribe (on-device)**, then **Download Model**. It needs an Apple Silicon Mac. Scribe downloads the [MLX checkpoint](https://huggingface.co/beshkenadze/cohere-transcribe-03-2026-mlx-fp16) and reuses the cached weights. Allow several GB of disk space and memory for this 2B-parameter model. Wait for **Ready** before recording.
+## Correct a transcript
 
-Transcription runs in the app through [MLX Audio Swift](https://github.com/Blaizzy/mlx-audio-swift), without Python, a server, or an API key. After the download, audio transcription works offline. Q&A and summaries still use the selected AI provider. The default language is English. Transcript updates use short audio windows, with final segments on pauses or after 25 seconds of continuous speech. Custom vocabulary is not passed to the model; Scribe's transcript corrections still apply.
-
-The Model field accepts compatible Cohere Transcribe MLX checkpoint repository IDs, not the original PyTorch weights. Building this provider needs Swift 6.3 or later and Xcode's Metal toolchain. Install the toolchain with `xcodebuild -downloadComponent MetalToolchain`.
-
-### Manage local models
-
-Use the **Model** dropdown for the known Cohere and Whisper checkpoints. This list works offline. Choose **Custom…** only when you need to enter another checkpoint ID; existing custom selections are kept.
-
-Settings shows the selected Cohere or Whisper model's download progress, loading state, errors, and cached file size. Percentages use the provider's download work units, which can be files rather than bytes. Use **Retry** after a failure or **Delete Model…** to remove its cached files and unload it. Deletion is disabled while a model loads or a meeting captures audio. Meeting data is not deleted.
-
-To download a missing model, choose **Download Model** or accept the prompt when starting capture. Cached models load when selected or when Scribe starts. A deleted model does not download again on launch. Cohere uses the shared Hugging Face cache. Its delete confirmation warns that other apps may use the same files. Deleting a Whisper model removes only the selected variant.
+Check **Possibly misheard** in the summary, or ask for a correction in chat. Review the proposed spelling and edit it if needed. **Fix** replaces all matching words or phrases in this transcript and saves the correction to your vocabulary. Select **Dismiss** to skip a suggestion.
 
 ## Google Calendar
 
 Choose **Settings ▸ Google Calendar** to connect Google accounts. Select the calendars to show for each account. **Upcoming** shows timed events for the next seven days, including meetings in progress. All-day events, cancelled events, and events you declined are not shown. Times use your Mac's time zone. The page refreshes when opened and once per minute while open. Use **Refresh** to check again.
 
-Choose **Start recording** beside an event to create a meeting with its title. This uses the normal recording permissions and transcription settings. It does not join a call, open a meeting link, or start recording automatically. Scribe does not change Google Calendar events.
+Scribe does not change calendar events or match transcripts to an event by guessing from its title or time.
 
 ### Set up Google sign-in
 
@@ -128,44 +80,52 @@ This source build needs your own Google OAuth configuration:
 
 Use **Add Google account** to sign in again if access expires. External Google apps in Testing can have refresh tokens that expire after seven days. A distributed app needs its own OAuth consent and verification setup. Disconnect all accounts before changing the OAuth client configuration.
 
-Scribe stores refresh tokens and the optional client secret in Keychain. It stores account emails, calendar names, and selections in local preferences. Upcoming event data stays in memory; starting a recording saves its title in the local meeting database. **Disconnect** removes that account's local credentials and events. It does not delete saved meetings or revoke the Google grant. To revoke access, remove Scribe in your Google account's third-party connections settings.
+Scribe stores refresh tokens and the optional client secret in Keychain. It stores account emails, calendar names, and selections in local preferences. Upcoming event data stays in memory. **Disconnect** removes that account's local credentials and events. It does not delete saved meetings or revoke the Google grant. To revoke access, remove Scribe in your Google account's third-party connections settings.
+
+## Create Linear tickets
+
+1. In **Settings ▸ Linear**, enter a personal API key with permission to read teams and projects and create issues. Choose **Save**.
+2. Open a meeting summary and select **Create Linear tickets**. Check the workspace name. To switch workspaces, replace the key in Settings.
+3. Select one bullet per ticket. Choose **Generate drafts** to send the meeting title, selected bullets and transcript to your AI provider.
+4. Select a team and an optional project for the batch. Edit the drafts and check the quotes and speaker names. Remove anything the team should not see.
+5. Choose **Create** to send the drafts to Linear. Scribe saves links in the meeting summary. If creation stops, check Linear before you retry the remaining drafts.
+
+Scribe stores one key in `~/Library/Application Support/Scribe/Linear/api-key`. The file is unencrypted. Other apps running under your account may be able to read it. **Remove** deletes the local key. To revoke it, use Linear.
 
 ## Todos
 
-Choose **Todos** in the sidebar to manage tasks without starting a meeting. Enter a title to add a task. Click a task to edit its owner, notes, and due date. Use the circle to complete or reopen it. Filter with **Open**, **Today**, or **Completed**. Today includes overdue tasks. Search matches task text, owners, and meeting titles.
+Choose **Todos** in the sidebar to manage tasks without starting a meeting. Enter a title to add a task. Click a task to edit its owner, notes, and due date. Choose **Mark Completed** for work you finished, or **Close — not doing** for work you will not do. Both leave the open queue. Use **Reopen** in **Completed** or **Closed** to bring a task back. **Today** includes overdue open tasks. Search matches task text, owners, and meeting titles.
 
-Scribe imports meeting summary action items, including actions from summaries saved before this version. Use the plus button in a live or finished meeting to add a linked todo yourself. Source links open the original meeting. Deleting a meeting keeps its todos with the old meeting title but no live link.
+Scribe imports meeting summary action items, including actions from summaries saved before this version. Use the plus button in a saved meeting to add a linked todo yourself. Source links open the original meeting. Deleting a meeting keeps its todos with the old meeting title but no live link.
 
 Regenerating a summary preserves task edits and completion. It does not restore deleted imports. Matching uses the meeting, task wording, and owner, ignoring case and repeated whitespace. Different wording can create a new task. Manually added meeting tasks use the same matching rule. Completing a task does not change the saved summary.
 
 Exact `YYYY-MM-DD` dates become due dates. Other wording, such as "Friday" or "next week", stays as an unconfirmed suggestion until you choose a date. Unconfirmed suggestions do not count as overdue. Scribe stores todos locally in SQLite without extra AI requests or audio storage.
 
+## Organize related meetings
+
+Click **Organize** next to Search meetings. **Auto-organize unfiled meetings** checks the whole library, even when a filter is active. It moves clear title matches into existing folders and creates folders for recurring names supported by title patterns or summaries. It recognizes names with different spacing, such as “North Star” and “NorthStar”. It leaves conflicting matches for review.
+
+To choose meetings yourself, review suggested groups based on titles, notes, summaries, and final transcripts. Clear any meetings you want to exclude, and edit the folder name. Click **Create & file** to move the selected meetings. Closing the window leaves the remaining suggestions unchanged.
+
+Scribe also checks new Hex imports against existing folders on this Mac. It uses folder names, titles, transcript terms, and named speakers. For example, if **Project Atlas** contains “Atlas kickoff”, Scribe can file “Atlas engineering review” there. If multiple folders match or the evidence is weak, the meeting stays unfiled. Moving a meeting to **Unfiled** excludes it from auto-organization and future suggestions. No AI request is needed.
+
 ## Ask across saved meetings
 
 Choose **Ask your meetings** in the sidebar to ask about decisions, owners, or discussions across all saved transcripts, notes, and summaries. This searches the whole library, independent of the selected folder or tag. Answers stream from the selected AI provider. Expand **Source quotes** to inspect the saved excerpts; click a citation or meeting title to open its meeting.
 
-Search uses keyword matching and limits the excerpts it selects from each meeting. It does not search audio or the web. Scribe sends only matching excerpts and conversation context to the configured AI provider. If nothing matches, Scribe returns a no-results message without an AI request. The next question uses any transcript corrections or meeting deletions. Conversations stay in memory until you clear them or quit Scribe.
+Try “How did the launch date change across meetings?” Scribe first searches for your keywords. It then uses names and shared terms from the strongest matches to find related meetings, even when their titles differ. It can miss a follow-up that uses entirely different terms. Check the dated source quotes to confirm that meetings refer to the same topic.
 
-## Live transcription recovery
-
-Microphone and system audio have separate status labels in the meeting view. If a transcriber throws an error or ends unexpectedly, Scribe restarts that track. The meeting and the other track continue. Scribe also restarts a transcriber if it receives speech-like audio but produces no new results for 60 seconds. Quiet audio alone does not trigger this check.
-
-Scribe retries up to three times with increasing delays. If retries fail, use **Retry** beside the affected track. Scribe keeps final text and saves partial text before a restart. Retries use only the most recent 30 seconds of unconfirmed audio in memory, with no audio files. Scribe cannot recover older audio outside that buffer and warns if text may be missing. Stopping capture cancels pending retries.
+Scribe sends up to 12 excerpts from matching and related meetings, plus conversation context, to the configured AI provider. It does not search audio or the web. If nothing matches, Scribe returns a no-results message without an AI request. The next question uses any transcript corrections or meeting deletions. Conversations stay in memory until you clear them or quit Scribe.
 
 ## Meeting titles
 
-When a recording ends, Scribe uses the selected AI provider to create a short title from the transcript. This also runs when automatic summaries are off. If no AI provider is available or the transcript is empty, the current title stays unchanged. A title-generation error does not prevent the summary from completing.
-
-Edit the title and choose **Save**, or press Return, to save your own title. This works during recording and when reviewing a saved meeting. Changes are not saved while you type. A title you save during recording takes priority over the generated title, including while an AI request is in progress.
-
-## Audio storage
-
-New meetings do not save audio or timing files. There is no playback or retranscription action. Audio recordings from older versions remain untouched; deleting an old meeting still removes its recordings after confirmation. Diagnostic tools such as `scribe-tapcheck` can still write audio when explicitly run.
+Scribe keeps the imported title until you change it. Edit the title of a saved meeting and choose **Save**, or press Return.
 
 ## Adding a provider
 
-1. Write an adapter that conforms to `TranscriptionProvider`, `LLMProvider`, or `WebSearchTool`. Put it in its own folder under `Transcription/`, `Intelligence/Providers/`, or `Intelligence/WebSearch/`.
-2. Add one `register` line in `App/Providers.swift`.
+1. Write an adapter conforming to `LLMProvider` or `WebSearchTool` in `Intelligence/`.
+2. Register it in `App/Providers.swift`.
 
 ## Release
 
@@ -194,7 +154,7 @@ New meetings do not save audio or timing files. There is no playback or retransc
    git push origin main --follow-tags
    ```
 
-The app is unsandboxed, uses the hardened runtime with `com.apple.security.device.audio-input`, and is signed with Developer ID.
+The app is unsandboxed, uses the hardened runtime, and is signed with Developer ID.
 
 ### Installing a local build without Developer ID
 
@@ -215,7 +175,7 @@ Until the Developer ID certificate exists, `scripts/release.sh` can't sign. To p
 3. Sign it with your Apple Development certificate. Run `security find-identity -v -p codesigning` to list certificates:
 
    ```bash
-   codesign --force --deep --options runtime --timestamp=none --entitlements App/Scribe.entitlements --sign "Apple Development" build/release-$(git rev-parse --short HEAD)/Scribe.app
+   codesign --force --deep --options runtime --timestamp=none --sign "Apple Development" build/release-$(git rev-parse --short HEAD)/Scribe.app
    ```
 
 4. Quit the running Scribe:
@@ -244,17 +204,8 @@ Until the Developer ID certificate exists, `scripts/release.sh` can't sign. To p
 
 This build isn't notarized, so it's only for your own Mac. Gatekeeper blocks it anywhere else.
 
-## Permissions
-
-- **Microphone.** `NSMicrophoneUsageDescription`. Scribe asks when the first recording starts.
-- **System audio recording.** `NSAudioCaptureUsageDescription`. macOS asks the first time Scribe creates a process tap.
-- **Accessibility.** Only Teams and Meet detection needs it, to read window titles. Enable it from the menu bar or in Settings.
-- **Notifications.** Scribe uses them for the "Record this meeting?" prompt. Set Scribe to the *Alerts* style if you want the Record button to stay visible.
-
 ## Known gaps / next
 
-- Speakerphone echo suppression filters transcript lines. Room acoustics and low-volume local speech can still affect its decisions.
-- The Meet probe only sees each browser window's active tab. A browser-extension `MeetingDetector` is planned.
 - Anthropic `pause_turn`, used for long server-tool turns, isn't continued automatically yet.
 - Long meetings send about the most recent 120,000 characters of transcript. Extend `TranscriptContextProvider` to add chunking or retrieval.
 - Transcription, summaries, and extracted action items can contain errors. Check important details against the transcript.

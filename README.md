@@ -1,19 +1,19 @@
 # Scribe
 
-Meeting notes for macOS. Live transcripts, summaries, and todos, without a bot joining your call.
+Organize your meetings, notes, and follow-ups on macOS. Record in Hex; review the finished transcript in Scribe.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/1-live-meeting-dark.png">
-  <img src="docs/screenshots/1-live-meeting.png" alt="Live transcript with timestamped notes" width="1280">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-library-dark.png">
+  <img src="docs/screenshots/5-library.png" alt="Meeting library organized by folder and tag" width="1280">
 </picture>
 
-- Transcribe both sides on your Mac with Apple SpeechAnalyzer, WhisperKit, or Cohere Transcribe.
-- Take timestamped notes and get a summary with decisions and action items.
-- Get an AI-generated title when recording ends, or edit the title and choose **Save**.
+- Import final transcripts from Hex with their speaker labels and timestamps.
+- Edit meeting titles and notes. Request a summary when you want decisions and action items.
 - Manage meeting follow-ups and personal tasks in Todos.
+- Turn selected summary bullets into editable Linear tickets. Review and create them together.
 - Ask questions across saved meetings with citations.
 - Organize calls with folders and tags.
-- Connect multiple Google accounts, choose calendars, and start recordings from upcoming events.
+- Connect multiple Google accounts and see upcoming events from selected calendars.
 
 <details>
 <summary>More screenshots</summary>
@@ -46,30 +46,23 @@ Meeting notes for macOS. Live transcripts, summaries, and todos, without a bot j
   <img src="docs/screenshots/6-ask-meetings.png" alt="An answer with citations to saved meetings" loading="lazy" width="1280">
 </picture>
 
-### Library
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/5-library-dark.png">
-  <img src="docs/screenshots/5-library.png" alt="Meetings organized with folders and tags" loading="lazy" width="1280">
-</picture>
-
 Screenshots use demo data.
 
 </details>
 
 ## Get started
 
-Alpha software. Requires macOS 14.2+. SpeechAnalyzer needs macOS 26. Cohere needs Apple Silicon, Swift 6.3+, and Xcode's Metal toolchain.
+Alpha software. Requires macOS 14.2+. To import new meetings, use Hex with its local API enabled.
 
 ```sh
 xcodegen generate
 open Scribe.xcodeproj
 ```
 
-Build and run in Xcode. In Settings, choose a transcriber and configure an AI provider for Q&A and summaries. Allow microphone and system audio access, then start **New recording**.
+Build and run in Xcode. Enable **Settings ▸ Hex ▸ Import meetings from Hex** before starting a meeting in Hex. Existing Scribe meetings remain available without Hex.
 
 ## Privacy
 
-Meeting text and todos stay in a local SQLite database. New meetings do not save audio. Q&A, summaries, and automatic titles send text to your selected AI provider. Get any required consent before capturing a call.
+Scribe stores meetings and todos in a local SQLite database. Import does not transfer audio or call an AI provider. Questions, summaries and ticket drafts can send meeting text to your selected AI provider. Creating tickets shares their contents, including any quotes you keep, with Linear.
 
 [Setup, development, and release guide](docs/guide.md) · [MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
