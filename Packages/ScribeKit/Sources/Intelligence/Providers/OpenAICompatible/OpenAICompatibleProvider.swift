@@ -43,8 +43,9 @@ public struct OpenAICompatibleProvider: LLMProvider {
         messages += req.messages.map { ["role": $0.role.rawValue, "content": $0.content] }
         // OpenAI deprecated `max_tokens` and rejects it for reasoning models; many compatible servers only know `max_tokens`.
         let maxTokensKey = isOpenAI ? "max_completion_tokens" : "max_tokens"
+        let requestModel = req.params.model ?? model
         var body: [String: Any] = [
-            "model": req.params.model ?? model,
+            "model": requestModel,
             maxTokensKey: req.params.maxTokens,
             "stream": true,
             "messages": messages,
@@ -54,7 +55,13 @@ public struct OpenAICompatibleProvider: LLMProvider {
             guard case .function(let name, let description, let parameters) = tool else { return nil }
             return ["type": "function", "function": ["name": name, "description": description, "parameters": parameters.jsonSchema]]
         }
-        if !tools.isEmpty { body["tools"] = tools }
+        if !tools.isEmpty {
+            body["tools"] = tools
+            // Terra's default reasoning effort conflicts with functions on Chat Completions.
+            if requestModel == "gpt-6.1-terra" || requestModel.hasPrefix("gpt-6.1-terra-") {
+                body["reasoning_effort"] = "none"
+            }
+        }
 
         var request = URLRequest(url: baseURL.appending(path: "chat/completions"))
         request.httpMethod = "POST"

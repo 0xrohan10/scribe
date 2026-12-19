@@ -114,6 +114,23 @@ import Testing
             ])
     }
 
+    @Test func terraChatDisablesReasoningOnlyWhenSendingFunctions() throws {
+        let provider = OpenAICompatibleProvider(config: ProviderConfig(model: "gpt-6.1-terra"))
+        let correction = LLMTool.function(name: "correct_transcript", description: "Correct a name", parameters: [])
+        func payload(_ tools: [LLMTool], model: String? = nil) throws -> [String: Any] {
+            let request = try provider.urlRequest(LLMRequest(
+                messages: [.init(role: .user, content: "Who was present?")], tools: tools, params: .init(model: model)))
+            let data = try #require(request.httpBody)
+            return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+        let ask = try payload([correction])
+        #expect(ask["reasoning_effort"] as? String == "none")
+        #expect((ask["tools"] as? [[String: Any]])?.count == 1)
+        #expect(try payload([])["reasoning_effort"] == nil)
+        #expect(try payload([.webSearch(maxUses: 1)])["reasoning_effort"] == nil)
+        #expect(try payload([correction], model: "gpt-4.1")["reasoning_effort"] == nil)
+    }
+
     @Test func requestSendsOnlyFunctionTools() throws {
         let provider = OpenAICompatibleProvider(config: ProviderConfig(model: "gpt-6-luna"))
         let tools: [LLMTool] = [.webSearch(maxUses: 3), .function(name: "f", description: "d", parameters: [])]
