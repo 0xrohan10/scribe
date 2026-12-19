@@ -82,12 +82,12 @@ struct TodosView: View {
     private func row(_ item: TodoItem) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Button { Task { await model.toggle(item) } } label: {
-                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                Image(systemName: item.closedAt != nil ? "arrow.uturn.backward.circle" : item.isCompleted ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20))
                     .foregroundStyle(item.isCompleted ? Theme.highlight : Theme.secondary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(item.isCompleted ? "Reopen \(item.title)" : "Complete \(item.title)")
+            .accessibilityLabel(item.isOpen ? "Complete \(item.title)" : "Reopen \(item.title)")
             .accessibilityIdentifier("todo.toggle")
             VStack(alignment: .leading, spacing: 6) {
                 Button { editing = item } label: {
@@ -102,7 +102,7 @@ struct TodosView: View {
                     if let owner = item.owner { Label(owner, systemImage: "person").font(.system(size: 12)) }
                     if let due = item.dueDate {
                         Label(due.formatted(date: .abbreviated, time: .omitted), systemImage: "calendar")
-                            .font(.system(size: 12)).foregroundStyle(!item.isCompleted && due < Calendar.current.startOfDay(for: .now) ? Theme.recording : Theme.secondary)
+                            .font(.system(size: 12)).foregroundStyle(item.isOpen && due < Calendar.current.startOfDay(for: .now) ? Theme.recording : Theme.secondary)
                     } else if let suggestion = item.suggestedDue {
                         Button("Confirm date: \(suggestion)") { editing = item }.buttonStyle(.borderless).font(.system(size: 12))
                     }
@@ -119,6 +119,10 @@ struct TodosView: View {
             }
             Spacer(minLength: 0)
             Menu {
+                Button(item.isOpen ? "Mark Completed" : "Reopen") { Task { await model.toggle(item) } }
+                if item.isOpen {
+                    Button("Close — not doing") { Task { await model.close(item) } }
+                }
                 Button("Edit") { editing = item }
                 Button("Delete…", role: .destructive) { deleting = item }
             } label: { Image(systemName: "ellipsis") }
@@ -136,6 +140,7 @@ struct TodosView: View {
         case .open: return "No open todos. Add a task above or generate a meeting summary to import its action items."
         case .today: return "Nothing due today or overdue."
         case .completed: return "Completed todos appear here."
+        case .closed: return "Closed todos appear here."
         }
     }
 

@@ -15,7 +15,7 @@ final class TodosModel {
 
     init(repository: any TodoRepository) { self.repository = repository }
 
-    var openCount: Int { items.filter { !$0.isCompleted }.count }
+    var openCount: Int { items.filter(\.isOpen).count }
 
     var visibleItems: [TodoItem] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -26,6 +26,7 @@ final class TodosModel {
                 .compactMap { $0 }.joined(separator: " ").localizedCaseInsensitiveContains(query))
         }.sorted {
             if filter == .completed { return ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+            if filter == .closed { return ($0.closedAt ?? .distantPast) > ($1.closedAt ?? .distantPast) }
             if $0.dueDate != $1.dueDate { return ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
             if $0.createdAt != $1.createdAt { return $0.createdAt > $1.createdAt }
             return $0.id.uuidString < $1.id.uuidString
@@ -52,11 +53,19 @@ final class TodosModel {
     }
 
     func toggle(_ item: TodoItem) async {
+        if item.closedAt != nil {
+            await perform { try await self.repository.setClosed(id: item.id, closed: false) }
+            return
+        }
         await perform { try await self.repository.setCompleted(id: item.id, completed: !item.isCompleted) }
     }
 
     func delete(_ item: TodoItem) async {
         await perform { try await self.repository.delete(id: item.id) }
+    }
+
+    func close(_ item: TodoItem) async {
+        await perform { try await self.repository.setClosed(id: item.id, closed: true) }
     }
 
     @discardableResult
@@ -70,6 +79,7 @@ final class TodosModel {
             await reload()
             return true
         } catch {
+            await reload()
             lastError = error.localizedDescription
             return false
         }

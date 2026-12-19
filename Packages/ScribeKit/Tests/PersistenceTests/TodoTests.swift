@@ -39,6 +39,24 @@ import Testing
         #expect(try await db.todos.items().isEmpty)
     }
 
+    @Test func closedTasksSurviveStaleEditsAndRequireExplicitReopen() async throws {
+        var draft = TodoItem(title: "Synthetic task", dueDate: .now)
+        try await db.todos.save(draft)
+        try await db.todos.setClosed(id: draft.id, closed: true)
+        draft.notes = "Edited before refresh"
+        try await db.todos.save(draft)
+        let closed = try #require(try await db.todos.items().first)
+        #expect(closed.notes == draft.notes)
+        #expect(TodoFilter.closed.matches(closed))
+        #expect(!TodoFilter.completed.matches(closed))
+        #expect(!TodoFilter.open.matches(closed))
+        #expect(!TodoFilter.today.matches(closed))
+        let id = draft.id
+        await #expect(throws: TodoError.self) { try await db.todos.setCompleted(id: id, completed: true) }
+        try await db.todos.setClosed(id: id, closed: false)
+        #expect(try await db.todos.items().first?.isOpen == true)
+    }
+
     @Test func summaryActionsBecomeTodosWithoutGuessingRelativeDates() async throws {
         let meeting = try await meeting()
         try await db.summaries.save(MeetingSummary(meetingID: meeting.id, templateID: "general", overview: "Plan", actionItems: [

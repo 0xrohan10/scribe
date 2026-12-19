@@ -125,6 +125,9 @@ public final class ScribeDatabase: Sendable {
                 t.add(column: "speakerName", .text)
             }
         }
+        migrator.registerMigration("v6-closed-todos") { db in
+            try db.execute(sql: "ALTER TABLE todo ADD COLUMN closedAt DATETIME CHECK (closedAt IS NULL OR completedAt IS NULL)")
+        }
         return migrator
     }
 }

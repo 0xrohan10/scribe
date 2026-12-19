@@ -46,6 +46,8 @@ struct GRDBTodoRepository: TodoRepository {
                 ORDER BY t.createdAt DESC, t.id
                 """).map { row in
                     var item = try TodoRecord(row: row).model
+                    // Kept outside TodoRecord: ordinary saves and v3 imports never write closedAt.
+                    item.closedAt = row["closedAt"]
                     if let title: String = row["currentMeetingTitle"] { item.meetingTitle = title }
                     return item
                 }
@@ -75,8 +77,19 @@ struct GRDBTodoRepository: TodoRepository {
 
     func setCompleted(id: UUID, completed: Bool) async throws {
         try await writer.write { db in
-            let changed = try TodoRecord.filter(Column("id") == id).updateAll(db, Column("completedAt").set(to: completed ? Date.now : nil))
-            guard changed == 1 else { throw TodoError.notFound }
+            let expected = completed ? Column("completedAt") == nil : Column("completedAt") != nil
+            let changed = try TodoRecord.filter(Column("id") == id && Column("closedAt") == nil && expected)
+                .updateAll(db, Column("completedAt").set(to: completed ? Date.now : nil))
+            guard changed == 1 else { throw TodoError.stateChanged }
+        }
+    }
+
+    func setClosed(id: UUID, closed: Bool) async throws {
+        try await writer.write { db in
+            let expected = closed ? Column("closedAt") == nil : Column("closedAt") != nil
+            let changed = try TodoRecord.filter(Column("id") == id && Column("completedAt") == nil && expected)
+                .updateAll(db, Column("closedAt").set(to: closed ? Date.now : nil))
+            guard changed == 1 else { throw TodoError.stateChanged }
         }
     }
 
